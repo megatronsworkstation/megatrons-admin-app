@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { UserPlus, Timer, Clock, Users, LogOut } from 'lucide-react';
+import { UserPlus, Timer, Clock, Users, LogOut, Edit2 } from 'lucide-react';
 import { useDeskStore } from '@/store/desk-store';
 import { WalkInRegistration } from '@/components/desk/WalkInRegistration';
 import { Button } from '@/components/ui/button';
@@ -71,7 +71,7 @@ export default function DeskPage() {
   return (
     <>
       {/* Page Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between mb-4">
         <div>
           <h1 className="text-xl font-bold text-slate-100">Front Desk</h1>
           <p className="text-sm text-slate-500 mt-0.5">Monitor active sessions and check-in customers</p>
@@ -82,39 +82,37 @@ export default function DeskPage() {
         </Button>
       </div>
 
+      {/* Pills Header */}
+      <div className="flex items-center gap-3 mb-4">
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 shadow-sm">
+          <Users size={14} className="text-slate-400" />
+          <span className="text-sm font-semibold text-slate-200">{ongoingSessions.length} Occupants</span>
+        </div>
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-orange-500/10 border border-orange-500/20 shadow-sm">
+          <Timer size={14} className="text-orange-400" />
+          <span className="text-sm font-semibold text-orange-400">{hourlyCount} Hourly</span>
+        </div>
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 shadow-sm">
+          <Clock size={14} className="text-blue-400" />
+          <span className="text-sm font-semibold text-blue-400">{multiDayCount} Day/Monthly</span>
+        </div>
+        {pausedCount > 0 && (
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-500/10 border border-slate-500/20 shadow-sm">
+            <div className="w-2 h-2 rounded-full bg-slate-400" />
+            <span className="text-sm font-semibold text-slate-300">{pausedCount} Paused</span>
+          </div>
+        )}
+      </div>
+
       {/* Table Container */}
       <div className="rounded-xl border border-slate-700/60 bg-[#1a1f2e] overflow-hidden">
-        
-        {/* Pills Header */}
-        <div className="px-5 py-4 border-b border-slate-700/60 bg-slate-900/30 flex items-center gap-3">
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700">
-            <Users size={14} className="text-slate-400" />
-            <span className="text-sm font-semibold text-slate-200">{ongoingSessions.length} Occupants</span>
-          </div>
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-orange-500/10 border border-orange-500/20">
-            <Timer size={14} className="text-orange-400" />
-            <span className="text-sm font-semibold text-orange-400">{hourlyCount} Hourly</span>
-          </div>
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20">
-            <Clock size={14} className="text-blue-400" />
-            <span className="text-sm font-semibold text-blue-400">{multiDayCount} Day/Monthly</span>
-          </div>
-          {pausedCount > 0 && (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-500/10 border border-slate-500/20">
-              <div className="w-2 h-2 rounded-full bg-slate-400" />
-              <span className="text-sm font-semibold text-slate-300">{pausedCount} Paused</span>
-            </div>
-          )}
-        </div>
-
         {/* Table */}
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-slate-700/60 bg-[#1a1f2e]">
-              <th className="text-left px-5 py-3 text-xs text-slate-500 font-semibold uppercase tracking-wider">Customer</th>
-              <th className="text-left px-5 py-3 text-xs text-slate-500 font-semibold uppercase tracking-wider">Desk</th>
+              <th className="text-left px-5 py-3 text-xs text-slate-500 font-semibold uppercase tracking-wider w-[40%]">Customer</th>
               <th className="text-left px-5 py-3 text-xs text-slate-500 font-semibold uppercase tracking-wider">Plan</th>
-              <th className="text-left px-5 py-3 text-xs text-slate-500 font-semibold uppercase tracking-wider">Usage / Time Left</th>
+              <th className="text-left px-5 py-3 text-xs text-slate-500 font-semibold uppercase tracking-wider">Usage</th>
               <th className="text-left px-5 py-3 text-xs text-slate-500 font-semibold uppercase tracking-wider">Status</th>
               <th className="text-right px-5 py-3 text-xs text-slate-500 font-semibold uppercase tracking-wider">Action</th>
             </tr>
@@ -129,17 +127,8 @@ export default function DeskPage() {
                 )}
               >
                 <td className="px-5 py-4">
-                  <p className="font-semibold text-slate-200">{session.preferredName || session.customerName}</p>
-                  <p className="text-xs text-slate-500 mt-0.5">{session.phone}</p>
-                </td>
-                <td className="px-5 py-4">
-                  {session.deskNumber ? (
-                    <span className="text-xs font-medium text-slate-400 bg-slate-800/80 px-2 py-1 rounded border border-slate-700">
-                      D{session.deskNumber}
-                    </span>
-                  ) : (
-                    <span className="text-slate-600">—</span>
-                  )}
+                  <p className="font-semibold text-slate-200 text-base">{session.preferredName || session.customerName}</p>
+                  <p className="text-sm text-slate-500 mt-0.5">{session.phone}</p>
                 </td>
                 <td className="px-5 py-4">
                   <span className="text-slate-300 font-medium">{session.planName}</span>
@@ -156,10 +145,15 @@ export default function DeskPage() {
                     <Badge variant="success">Active</Badge>
                   )}
                 </td>
-                <td className="px-5 py-4 text-right">
-                  <Button size="sm" variant="danger" onClick={() => checkOutSession(session.sessionId)}>
-                    <LogOut size={12} /> Check Out
-                  </Button>
+                <td className="px-5 py-4">
+                  <div className="flex items-center justify-end gap-2">
+                    <Button size="icon" variant="ghost" className="text-slate-400 hover:text-slate-200" title="Edit">
+                      <Edit2 size={16} />
+                    </Button>
+                    <Button size="icon" variant="danger" onClick={() => checkOutSession(session.sessionId)} title="Check Out">
+                      <LogOut size={16} />
+                    </Button>
+                  </div>
                 </td>
               </tr>
             ))}
