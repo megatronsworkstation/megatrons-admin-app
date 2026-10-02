@@ -35,10 +35,25 @@ export function Sidebar() {
         collapsed ? 'w-16' : 'w-[220px]'
       )}
     >
-      {/* Logo */}
-      <div className="flex items-center gap-3 px-4 py-5 border-b border-slate-800">
-        <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-orange-500 flex items-center justify-center">
-          <Zap size={16} className="text-white" />
+      {/* Logo & Toggle */}
+      <button
+        onClick={() => setCollapsed((c) => !c)}
+        className="flex items-center gap-3 px-4 py-5 border-b border-slate-800 w-full hover:bg-slate-800/50 transition-colors group cursor-pointer text-left focus:outline-none"
+        title={collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+      >
+        <div className="relative flex-shrink-0 w-8 h-8 rounded-lg bg-orange-500 flex items-center justify-center overflow-hidden">
+          {/* Default Logo */}
+          <div className="absolute inset-0 flex items-center justify-center transition-opacity duration-200 group-hover:opacity-0">
+            <Zap size={16} className="text-white" />
+          </div>
+          {/* Hover Icon */}
+          <div className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100 bg-orange-600">
+            {collapsed ? (
+              <ChevronRight size={18} className="text-white" />
+            ) : (
+              <ChevronLeft size={18} className="text-white" />
+            )}
+          </div>
         </div>
         {!collapsed && (
           <div>
@@ -46,7 +61,7 @@ export function Sidebar() {
             <div className="text-xs text-slate-500 mt-0.5">Staff Console</div>
           </div>
         )}
-      </div>
+      </button>
 
       {/* Nav */}
       <nav className="flex-1 py-4 space-y-1 px-2">
@@ -88,14 +103,6 @@ export function Sidebar() {
         >
           <LogOut size={18} className="flex-shrink-0" />
           {!collapsed && <span>Logout</span>}
-        </button>
-        <button
-          onClick={() => setCollapsed((c) => !c)}
-          className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm text-slate-500 hover:bg-slate-800 hover:text-slate-200 transition-all"
-          title={collapsed ? 'Expand' : 'Collapse'}
-        >
-          {collapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
-          {!collapsed && <span className="text-xs">Collapse</span>}
         </button>
       </div>
     </aside>
