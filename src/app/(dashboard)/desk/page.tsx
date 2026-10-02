@@ -105,12 +105,12 @@ export default function DeskPage() {
       </div>
 
       {/* Table Container */}
-      <div className="rounded-xl border border-slate-700/60 bg-[#1a1f2e] overflow-hidden">
+      <div className="rounded-xl border border-slate-700/60 bg-[#1a1f2e] overflow-auto max-h-[calc(100vh-220px)] relative">
         {/* Table */}
         <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-slate-700/60 bg-[#1a1f2e]">
-              <th className="text-left px-5 py-3 text-xs text-slate-500 font-semibold uppercase tracking-wider w-[40%]">Customer</th>
+          <thead className="sticky top-0 z-10 bg-[#1a1f2e] shadow-[inset_0_-1px_0_0_rgba(51,65,85,0.6)]">
+            <tr>
+              <th className="text-left px-5 py-3 text-xs text-slate-500 font-semibold uppercase tracking-wider">Customer</th>
               <th className="text-left px-5 py-3 text-xs text-slate-500 font-semibold uppercase tracking-wider">Plan</th>
               <th className="text-left px-5 py-3 text-xs text-slate-500 font-semibold uppercase tracking-wider">Usage</th>
               <th className="text-left px-5 py-3 text-xs text-slate-500 font-semibold uppercase tracking-wider">Status</th>
