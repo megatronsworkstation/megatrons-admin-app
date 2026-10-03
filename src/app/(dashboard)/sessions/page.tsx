@@ -22,17 +22,17 @@ function CustomSelect({ value, onChange, options, placeholder, className }: any)
     <div className={cn("relative", className)}>
       <div 
         onClick={() => setOpen(!open)}
-        className="flex items-center justify-between w-full h-11 px-4 bg-[#1a1f2e] border border-slate-700/60 rounded-md cursor-pointer hover:border-slate-500 transition-colors shadow-sm"
+        className="flex items-center justify-between w-full h-11 px-4 bg-[#1a1f2e] border border-slate-700/60 rounded-md cursor-pointer hover:border-slate-500 transition-colors shadow-sm whitespace-nowrap"
       >
         <span className={value ? 'text-slate-200' : 'text-slate-500 font-medium'}>
           {selectedLabel}
         </span>
-        <ChevronDown size={14} className={cn("text-slate-500 transition-transform duration-200", open && "rotate-180")} />
+        <ChevronDown size={14} className={cn("text-slate-500 transition-transform duration-200 ml-3", open && "rotate-180")} />
       </div>
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute top-full left-0 mt-1 w-full bg-[#1e2433] border border-slate-700/60 rounded-md shadow-xl z-50 overflow-hidden py-1">
+          <div className="absolute top-full right-0 lg:left-0 mt-1 w-[200px] bg-[#1e2433] border border-slate-700/60 rounded-md shadow-xl z-50 overflow-hidden py-1">
             {options.map((o: any) => (
               <div
                 key={o.value}
@@ -53,7 +53,8 @@ function CustomSelect({ value, onChange, options, placeholder, className }: any)
   );
 }
 
-function InlineCalendarCard({ date, onChange, title, emptyState, isOptional }: any) {
+function DatePickerPill({ date, onChange, placeholder }: any) {
+  const [open, setOpen] = useState(false);
   const [viewDate, setViewDate] = useState(date ? parseISO(date) : new Date());
 
   // Ensure calendar updates view if external date changes
@@ -69,64 +70,72 @@ function InlineCalendarCard({ date, onChange, title, emptyState, isOptional }: a
   }, [viewDate]);
 
   return (
-    <div className={cn(
-      "relative rounded-xl border border-slate-700/60 bg-[#1a1f2e] p-5 flex flex-col xl:flex-row gap-6 items-center justify-between shadow-sm transition-colors",
-      !date && isOptional && "opacity-70 border-dashed hover:opacity-100 hover:border-solid",
-      date && "border-slate-600 shadow-md"
-    )}>
-      {/* Left side: Date Info */}
-      <div className="flex-1 w-full xl:w-auto xl:border-r border-slate-700/60 xl:pr-6 flex flex-col justify-center text-center xl:text-left">
-        <p className="text-xs text-slate-500 uppercase tracking-wider mb-2 font-bold">{title}</p>
-        <p className="text-2xl font-bold text-slate-200">
-          {date ? format(parseISO(date), 'MMM dd, yyyy') : emptyState}
-        </p>
+    <div className="relative">
+      <div 
+        onClick={() => setOpen(!open)}
+        className={cn(
+          "flex items-center gap-2.5 h-11 px-4 bg-[#1a1f2e] border border-slate-700/60 rounded-md cursor-pointer hover:border-slate-500 transition-colors shadow-sm whitespace-nowrap",
+          open && "border-orange-500/50 ring-1 ring-orange-500/50"
+        )}
+      >
+        <Calendar size={15} className={open ? "text-orange-400" : "text-slate-500"} />
+        <span className={date ? 'text-slate-200' : 'text-slate-500 font-medium'}>
+          {date ? format(parseISO(date), 'MMM dd, yyyy') : placeholder}
+        </span>
       </div>
 
-      {/* Right side: Inline Calendar Grid */}
-      <div className="w-[252px] flex-shrink-0">
-        <div className="flex justify-between items-center mb-2">
-          <button 
-            onClick={(e) => { e.preventDefault(); setViewDate(subMonths(viewDate, 1)); }}
-            className="p-1 hover:bg-slate-700 rounded-md text-slate-400 hover:text-slate-200 transition-colors"
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={(e) => { e.stopPropagation(); setOpen(false); }} />
+          <div 
+            className="absolute top-full right-0 mt-2 p-4 bg-[#1e2433] border border-slate-700 shadow-2xl rounded-xl z-50 w-[280px]"
+            onClick={(e) => e.stopPropagation()}
           >
-            <ChevronLeft size={16} />
-          </button>
-          <div className="font-bold text-slate-200 text-sm">{format(viewDate, 'MMMM yyyy')}</div>
-          <button 
-            onClick={(e) => { e.preventDefault(); setViewDate(addMonths(viewDate, 1)); }}
-            className="p-1 hover:bg-slate-700 rounded-md text-slate-400 hover:text-slate-200 transition-colors"
-          >
-            <ChevronRight size={16} />
-          </button>
-        </div>
-        
-        <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-500 uppercase mb-1">
-          {['Su','Mo','Tu','We','Th','Fr','Sa'].map(d => <div key={d}>{d}</div>)}
-        </div>
-        
-        <div className="grid grid-cols-7 gap-1">
-          {days.map(d => {
-            const isSelected = date && isSameDay(d, parseISO(date));
-            const isCurrentMonth = isSameMonth(d, viewDate);
-            const isToday = isSameDay(d, new Date());
-            
-            return (
-              <button
-                key={d.toISOString()}
-                onClick={() => onChange(format(d, 'yyyy-MM-dd'))}
-                className={cn(
-                  "w-8 h-8 rounded-md text-xs flex items-center justify-center transition-all",
-                  isSelected ? "bg-orange-500 text-white font-bold shadow-md shadow-orange-500/20" : 
-                  isCurrentMonth ? "text-slate-200 hover:bg-slate-700" : "text-slate-600 hover:bg-slate-800/50",
-                  !isSelected && isToday && "border border-orange-500/50 text-orange-400"
-                )}
+            <div className="flex justify-between items-center mb-4">
+              <button 
+                onClick={() => setViewDate(subMonths(viewDate, 1))}
+                className="p-1.5 hover:bg-slate-700 rounded-md text-slate-400 hover:text-slate-200 transition-colors"
               >
-                {format(d, 'd')}
+                <ChevronLeft size={16} />
               </button>
-            );
-          })}
-        </div>
-      </div>
+              <div className="font-bold text-slate-200 text-sm">{format(viewDate, 'MMMM yyyy')}</div>
+              <button 
+                onClick={() => setViewDate(addMonths(viewDate, 1))}
+                className="p-1.5 hover:bg-slate-700 rounded-md text-slate-400 hover:text-slate-200 transition-colors"
+              >
+                <ChevronRight size={16} />
+              </button>
+            </div>
+            
+            <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-500 uppercase mb-2">
+              {['Su','Mo','Tu','We','Th','Fr','Sa'].map(d => <div key={d}>{d}</div>)}
+            </div>
+            
+            <div className="grid grid-cols-7 gap-1">
+              {days.map(d => {
+                const isSelected = date && isSameDay(d, parseISO(date));
+                const isCurrentMonth = isSameMonth(d, viewDate);
+                const isToday = isSameDay(d, new Date());
+                
+                return (
+                  <button
+                    key={d.toISOString()}
+                    onClick={() => { onChange(format(d, 'yyyy-MM-dd')); setOpen(false); }}
+                    className={cn(
+                      "w-8 h-8 rounded-md text-sm flex items-center justify-center transition-all",
+                      isSelected ? "bg-orange-500 text-white font-bold shadow-md shadow-orange-500/20" : 
+                      isCurrentMonth ? "text-slate-200 hover:bg-slate-700" : "text-slate-600 hover:bg-slate-800",
+                      !isSelected && isToday && "border border-orange-500/50 text-orange-400"
+                    )}
+                  >
+                    {format(d, 'd')}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -245,26 +254,8 @@ export default function SessionsPage() {
         </Button>
       </div>
 
-      {/* Row 1: Custom Date Picker Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-        <InlineCalendarCard
-          title="Primary Date"
-          emptyState="Select Date"
-          date={date1}
-          onChange={(val: string) => { setDate1(val); setPreset(''); }}
-          isOptional={false}
-        />
-        <InlineCalendarCard
-          title="Range Boundary (Optional)"
-          emptyState="Add Range..."
-          date={date2}
-          onChange={(val: string) => { setDate2(val); setPreset(''); }}
-          isOptional={true}
-        />
-      </div>
-
-      {/* Row 2: Search and Selects */}
-      <div className="flex flex-col lg:flex-row items-center gap-4 mb-6">
+      {/* Row: Search, Preset Dropdown, and Custom Date Pills */}
+      <div className="flex flex-col lg:flex-row items-center gap-3 mb-6">
         <div className="relative flex-1 w-full">
           <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" />
           <Input
@@ -275,44 +266,38 @@ export default function SessionsPage() {
           />
         </div>
         
-        <div className="flex gap-3 w-full lg:w-auto">
+        <div className="flex flex-wrap lg:flex-nowrap gap-3 w-full lg:w-auto">
           <CustomSelect
-            value={preset === 'today' || preset === 'yesterday' ? preset : ''}
+            value={preset}
             onChange={applyPreset}
-            placeholder="Day..."
+            placeholder="Timeframe..."
             options={[
               { label: 'Today', value: 'today' },
-              { label: 'Yesterday', value: 'yesterday' }
-            ]}
-            className="flex-1 lg:w-40"
-          />
-          
-          <CustomSelect
-            value={preset === 'this-week' || preset === 'last-week' ? preset : ''}
-            onChange={applyPreset}
-            placeholder="Week..."
-            options={[
+              { label: 'Yesterday', value: 'yesterday' },
               { label: 'This Week', value: 'this-week' },
-              { label: 'Last Week', value: 'last-week' }
-            ]}
-            className="flex-1 lg:w-40"
-          />
-          
-          <CustomSelect
-            value={preset === 'this-month' || preset === 'last-month' ? preset : ''}
-            onChange={applyPreset}
-            placeholder="Month..."
-            options={[
+              { label: 'Last Week', value: 'last-week' },
               { label: 'This Month', value: 'this-month' },
               { label: 'Last Month', value: 'last-month' }
             ]}
-            className="flex-1 lg:w-40"
+            className="w-full lg:w-44"
+          />
+          
+          <DatePickerPill 
+            date={date1} 
+            onChange={(val: string) => { setDate1(val); setPreset(''); }} 
+            placeholder="From Date" 
+          />
+          
+          <DatePickerPill 
+            date={date2} 
+            onChange={(val: string) => { setDate2(val); setPreset(''); }} 
+            placeholder="To Date" 
           />
         </div>
       </div>
 
       {/* Table Container */}
-      <div className="rounded-xl border border-slate-700/60 bg-[#1a1f2e] overflow-auto max-h-[calc(100vh-320px)] relative shadow-md">
+      <div className="rounded-xl border border-slate-700/60 bg-[#1a1f2e] overflow-auto max-h-[calc(100vh-280px)] relative shadow-md">
         <table className="w-full text-sm relative">
           <thead className="sticky top-0 z-10 bg-[#1a1f2e] shadow-[inset_0_-1px_0_0_rgba(51,65,85,0.6)]">
             <tr>
