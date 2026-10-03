@@ -53,8 +53,7 @@ function CustomSelect({ value, onChange, options, placeholder, className }: any)
   );
 }
 
-function DatePickerCard({ date, onChange, title, emptyState, isOptional }: any) {
-  const [open, setOpen] = useState(false);
+function InlineCalendarCard({ date, onChange, title, emptyState, isOptional }: any) {
   const [viewDate, setViewDate] = useState(date ? parseISO(date) : new Date());
 
   // Ensure calendar updates view if external date changes
@@ -71,75 +70,63 @@ function DatePickerCard({ date, onChange, title, emptyState, isOptional }: any) 
 
   return (
     <div className={cn(
-      "relative rounded-xl border border-slate-700/60 bg-[#1a1f2e] p-5 flex items-center justify-between cursor-pointer group transition-colors shadow-sm",
+      "relative rounded-xl border border-slate-700/60 bg-[#1a1f2e] p-5 flex flex-col xl:flex-row gap-6 items-center justify-between shadow-sm transition-colors",
       !date && isOptional && "opacity-70 border-dashed hover:opacity-100 hover:border-solid",
-      open ? "border-orange-500/50 ring-1 ring-orange-500/50" : "hover:border-slate-500"
+      date && "border-slate-600 shadow-md"
     )}>
-      <div className="flex-1" onClick={() => setOpen(true)}>
-        <p className="text-xs text-slate-500 uppercase tracking-wider mb-1 font-bold">{title}</p>
-        <p className="text-xl font-bold text-slate-200">
+      {/* Left side: Date Info */}
+      <div className="flex-1 w-full xl:w-auto xl:border-r border-slate-700/60 xl:pr-6 flex flex-col justify-center text-center xl:text-left">
+        <p className="text-xs text-slate-500 uppercase tracking-wider mb-2 font-bold">{title}</p>
+        <p className="text-2xl font-bold text-slate-200">
           {date ? format(parseISO(date), 'MMM dd, yyyy') : emptyState}
         </p>
       </div>
-      <div 
-        onClick={() => setOpen(true)}
-        className="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center group-hover:bg-orange-500/10 transition-colors"
-      >
-        <Calendar className={cn("transition-colors", open ? "text-orange-400" : "text-slate-500 group-hover:text-orange-400")} size={20} />
-      </div>
 
-      {open && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={(e) => { e.stopPropagation(); setOpen(false); }} />
-          <div 
-            className="absolute top-full left-0 mt-3 p-4 bg-[#1e2433] border border-slate-700 shadow-2xl rounded-xl z-50 w-[280px]"
-            onClick={(e) => e.stopPropagation()}
+      {/* Right side: Inline Calendar Grid */}
+      <div className="w-[252px] flex-shrink-0">
+        <div className="flex justify-between items-center mb-2">
+          <button 
+            onClick={(e) => { e.preventDefault(); setViewDate(subMonths(viewDate, 1)); }}
+            className="p-1 hover:bg-slate-700 rounded-md text-slate-400 hover:text-slate-200 transition-colors"
           >
-            <div className="flex justify-between items-center mb-4">
-              <button 
-                onClick={() => setViewDate(subMonths(viewDate, 1))}
-                className="p-1.5 hover:bg-slate-700 rounded-md text-slate-400 hover:text-slate-200 transition-colors"
-              >
-                <ChevronLeft size={16} />
-              </button>
-              <div className="font-bold text-slate-200 text-sm">{format(viewDate, 'MMMM yyyy')}</div>
-              <button 
-                onClick={() => setViewDate(addMonths(viewDate, 1))}
-                className="p-1.5 hover:bg-slate-700 rounded-md text-slate-400 hover:text-slate-200 transition-colors"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
+            <ChevronLeft size={16} />
+          </button>
+          <div className="font-bold text-slate-200 text-sm">{format(viewDate, 'MMMM yyyy')}</div>
+          <button 
+            onClick={(e) => { e.preventDefault(); setViewDate(addMonths(viewDate, 1)); }}
+            className="p-1 hover:bg-slate-700 rounded-md text-slate-400 hover:text-slate-200 transition-colors"
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
+        
+        <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-500 uppercase mb-1">
+          {['Su','Mo','Tu','We','Th','Fr','Sa'].map(d => <div key={d}>{d}</div>)}
+        </div>
+        
+        <div className="grid grid-cols-7 gap-1">
+          {days.map(d => {
+            const isSelected = date && isSameDay(d, parseISO(date));
+            const isCurrentMonth = isSameMonth(d, viewDate);
+            const isToday = isSameDay(d, new Date());
             
-            <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-500 uppercase mb-2">
-              {['Su','Mo','Tu','We','Th','Fr','Sa'].map(d => <div key={d}>{d}</div>)}
-            </div>
-            
-            <div className="grid grid-cols-7 gap-1">
-              {days.map(d => {
-                const isSelected = date && isSameDay(d, parseISO(date));
-                const isCurrentMonth = isSameMonth(d, viewDate);
-                const isToday = isSameDay(d, new Date());
-                
-                return (
-                  <button
-                    key={d.toISOString()}
-                    onClick={() => { onChange(format(d, 'yyyy-MM-dd')); setOpen(false); }}
-                    className={cn(
-                      "w-8 h-8 rounded-md text-sm flex items-center justify-center transition-all",
-                      isSelected ? "bg-orange-500 text-white font-bold shadow-md shadow-orange-500/20" : 
-                      isCurrentMonth ? "text-slate-200 hover:bg-slate-700" : "text-slate-600 hover:bg-slate-800",
-                      !isSelected && isToday && "border border-orange-500/50 text-orange-400"
-                    )}
-                  >
-                    {format(d, 'd')}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </>
-      )}
+            return (
+              <button
+                key={d.toISOString()}
+                onClick={() => onChange(format(d, 'yyyy-MM-dd'))}
+                className={cn(
+                  "w-8 h-8 rounded-md text-xs flex items-center justify-center transition-all",
+                  isSelected ? "bg-orange-500 text-white font-bold shadow-md shadow-orange-500/20" : 
+                  isCurrentMonth ? "text-slate-200 hover:bg-slate-700" : "text-slate-600 hover:bg-slate-800/50",
+                  !isSelected && isToday && "border border-orange-500/50 text-orange-400"
+                )}
+              >
+                {format(d, 'd')}
+              </button>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }
@@ -260,14 +247,14 @@ export default function SessionsPage() {
 
       {/* Row 1: Custom Date Picker Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-        <DatePickerCard
+        <InlineCalendarCard
           title="Primary Date"
           emptyState="Select Date"
           date={date1}
           onChange={(val: string) => { setDate1(val); setPreset(''); }}
           isOptional={false}
         />
-        <DatePickerCard
+        <InlineCalendarCard
           title="Range Boundary (Optional)"
           emptyState="Add Range..."
           date={date2}
