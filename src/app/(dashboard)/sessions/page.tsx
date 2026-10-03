@@ -255,8 +255,8 @@ export default function SessionsPage() {
       </div>
 
       {/* Row: Search, Preset Dropdown, and Custom Date Pills */}
-      <div className="flex flex-col lg:flex-row items-center gap-3 mb-6">
-        <div className="relative flex-1 w-full">
+      <div className="flex flex-nowrap items-center gap-3 mb-6 w-full overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="relative flex-1 min-w-[220px]">
           <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" />
           <Input
             placeholder="Search by customer name or phone..."
@@ -266,28 +266,30 @@ export default function SessionsPage() {
           />
         </div>
         
-        <div className="flex flex-wrap lg:flex-nowrap gap-3 w-full lg:w-auto">
-          <CustomSelect
-            value={preset}
-            onChange={applyPreset}
-            placeholder="Timeframe..."
-            options={[
-              { label: 'Today', value: 'today' },
-              { label: 'Yesterday', value: 'yesterday' },
-              { label: 'This Week', value: 'this-week' },
-              { label: 'Last Week', value: 'last-week' },
-              { label: 'This Month', value: 'this-month' },
-              { label: 'Last Month', value: 'last-month' }
-            ]}
-            className="w-full lg:w-44"
-          />
-          
+        <CustomSelect
+          value={preset}
+          onChange={applyPreset}
+          placeholder="Timeframe..."
+          options={[
+            { label: 'Today', value: 'today' },
+            { label: 'Yesterday', value: 'yesterday' },
+            { label: 'This Week', value: 'this-week' },
+            { label: 'Last Week', value: 'last-week' },
+            { label: 'This Month', value: 'this-month' },
+            { label: 'Last Month', value: 'last-month' }
+          ]}
+          className="w-[140px] flex-shrink-0"
+        />
+        
+        <div className="flex-shrink-0">
           <DatePickerPill 
             date={date1} 
             onChange={(val: string) => { setDate1(val); setPreset(''); }} 
             placeholder="From Date" 
           />
-          
+        </div>
+        
+        <div className="flex-shrink-0">
           <DatePickerPill 
             date={date2} 
             onChange={(val: string) => { setDate2(val); setPreset(''); }} 
