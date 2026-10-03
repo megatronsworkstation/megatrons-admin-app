@@ -1,55 +1,114 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
-import { format } from 'date-fns';
+import React, { useState, useMemo, useEffect } from 'react';
+import { format, startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, subDays, subWeeks, subMonths, parseISO } from 'date-fns';
 import { Search, Calendar, ChevronDown, Download } from 'lucide-react';
 import { MOCK_SESSION_LOGS } from '@/lib/mock-data';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { Select } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 
-// Generate 150 mock items by duplicating the existing mock logs for visual scaffolding
-const EXTENDED_LOGS = Array.from({ length: 150 }).map((_, i) => {
-  const base = MOCK_SESSION_LOGS[i % MOCK_SESSION_LOGS.length];
-  return {
-    ...base,
-    logId: `${base.logId}_${i}`,
-    // Stagger dates slightly to simulate history going back many days
-    checkInTime: new Date(new Date(base.checkInTime).getTime() - i * 1000 * 60 * 60 * 5).toISOString(),
-  };
-});
-
 export default function SessionsPage() {
+  const [mounted, setMounted] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
+  
+  const [date1, setDate1] = useState<string>('');
+  const [date2, setDate2] = useState<string>('');
+  const [preset, setPreset] = useState<string>('today');
+  
   const [visibleCount, setVisibleCount] = useState(50);
 
-  // Filtering logic
-  const filteredLogs = useMemo(() => {
-    return EXTENDED_LOGS.filter((log) => {
-      // Search match
-      const query = searchQuery.toLowerCase();
-      const matchesSearch =
-        log.customerName.toLowerCase().includes(query) ||
-        log.phone.includes(query);
+  // Generate extended logs safely on the client to avoid hydration mismatch on Dates
+  const extendedLogs = useMemo(() => {
+    return Array.from({ length: 150 }).map((_, i) => {
+      const base = MOCK_SESSION_LOGS[i % MOCK_SESSION_LOGS.length];
+      return {
+        ...base,
+        logId: `${base.logId}_${i}`,
+        // Stagger by roughly 7 hours to span backwards across a month or two
+        checkInTime: new Date(Date.now() - i * 1000 * 60 * 60 * 7).toISOString(),
+      };
+    });
+  }, []);
 
-      // Date match (simple string comparison for demo)
+  useEffect(() => {
+    setMounted(true);
+    // Initialize default filter to "today" safely on the client
+    setDate1(format(new Date(), 'yyyy-MM-dd'));
+  }, []);
+
+  const applyPreset = (type: string) => {
+    setPreset(type);
+    const now = new Date();
+    switch (type) {
+      case 'today':
+        setDate1(format(now, 'yyyy-MM-dd'));
+        setDate2('');
+        break;
+      case 'yesterday':
+        setDate1(format(subDays(now, 1), 'yyyy-MM-dd'));
+        setDate2('');
+        break;
+      case 'this-week':
+        setDate1(format(startOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd'));
+        setDate2(format(endOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd'));
+        break;
+      case 'last-week':
+        const lastW = subWeeks(now, 1);
+        setDate1(format(startOfWeek(lastW, { weekStartsOn: 1 }), 'yyyy-MM-dd'));
+        setDate2(format(endOfWeek(lastW, { weekStartsOn: 1 }), 'yyyy-MM-dd'));
+        break;
+      case 'this-month':
+        setDate1(format(startOfMonth(now), 'yyyy-MM-dd'));
+        setDate2(format(endOfMonth(now), 'yyyy-MM-dd'));
+        break;
+      case 'last-month':
+        const lastM = subMonths(now, 1);
+        setDate1(format(startOfMonth(lastM), 'yyyy-MM-dd'));
+        setDate2(format(endOfMonth(lastM), 'yyyy-MM-dd'));
+        break;
+    }
+  };
+
+  const filteredLogs = useMemo(() => {
+    let d1 = date1 ? parseISO(date1) : null;
+    let d2 = date2 ? parseISO(date2) : null;
+
+    let startD: Date | null = null;
+    let endD: Date | null = null;
+
+    if (d1 && d2) {
+      // Smart sorting regardless of which date is picked first
+      startD = d1 < d2 ? d1 : d2;
+      endD = d1 > d2 ? d1 : d2;
+    } else if (d1) {
+      startD = d1;
+      endD = d1;
+    } else if (d2) {
+      startD = d2;
+      endD = d2;
+    }
+
+    return extendedLogs.filter((log) => {
+      const query = searchQuery.toLowerCase();
+      const matchesSearch = log.customerName.toLowerCase().includes(query) || log.phone.includes(query);
+
       let matchesDate = true;
-      if (dateFrom || dateTo) {
-        const checkInDate = new Date(log.checkInTime);
-        if (dateFrom && checkInDate < new Date(dateFrom)) matchesDate = false;
-        // Add one day to dateTo to include the whole end day
-        if (dateTo && checkInDate > new Date(new Date(dateTo).getTime() + 86400000)) matchesDate = false;
+      if (startD && endD) {
+        const logDate = new Date(log.checkInTime);
+        matchesDate = logDate >= startOfDay(startD) && logDate <= endOfDay(endD);
       }
 
       return matchesSearch && matchesDate;
     });
-  }, [searchQuery, dateFrom, dateTo]);
+  }, [searchQuery, date1, date2, extendedLogs]);
 
   const displayedLogs = filteredLogs.slice(0, visibleCount);
   const hasMore = visibleCount < filteredLogs.length;
+
+  if (!mounted) return null; // Avoid hydration mismatch
 
   return (
     <>
@@ -63,42 +122,94 @@ export default function SessionsPage() {
         </Button>
       </div>
 
-      {/* Filters Form */}
-      <div className="flex flex-col md:flex-row gap-4 mb-6 p-4 rounded-xl border border-slate-700/60 bg-[#1a1f2e] shadow-sm">
-        <div className="flex-1">
-          <label className="text-xs text-slate-500 mb-1.5 block font-medium uppercase tracking-wider">Search</label>
-          <div className="relative">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-            <Input
-              placeholder="Customer name or phone..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 bg-slate-900/50"
-            />
+      {/* Row 1: Custom Date Picker Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+        {/* Date 1 */}
+        <div className="relative rounded-xl border border-slate-700/60 bg-[#1a1f2e] p-5 flex items-center justify-between cursor-pointer group hover:border-orange-500/50 transition-colors shadow-sm">
+          <div>
+            <p className="text-xs text-slate-500 uppercase tracking-wider mb-1 font-bold">Primary Date</p>
+            <p className="text-xl font-bold text-slate-200">
+              {date1 ? format(parseISO(date1), 'MMM dd, yyyy') : 'Select Date'}
+            </p>
           </div>
-        </div>
-        <div className="w-full md:w-48">
-          <label className="text-xs text-slate-500 mb-1.5 block font-medium uppercase tracking-wider">From Date</label>
-          <Input
+          <div className="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center group-hover:bg-orange-500/10 transition-colors">
+            <Calendar className="text-slate-500 group-hover:text-orange-400 transition-colors" size={20} />
+          </div>
+          <input
             type="date"
-            value={dateFrom}
-            onChange={(e) => setDateFrom(e.target.value)}
-            className="bg-slate-900/50 [color-scheme:dark]"
+            value={date1}
+            onChange={(e) => { setDate1(e.target.value); setPreset(''); }}
+            className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
           />
         </div>
-        <div className="w-full md:w-48">
-          <label className="text-xs text-slate-500 mb-1.5 block font-medium uppercase tracking-wider">To Date</label>
-          <Input
+
+        {/* Date 2 (Range) */}
+        <div className={cn("relative rounded-xl border border-slate-700/60 bg-[#1a1f2e] p-5 flex items-center justify-between cursor-pointer group transition-colors shadow-sm", !date2 && "opacity-70 border-dashed hover:opacity-100 hover:border-orange-500/50 hover:border-solid")}>
+          <div>
+            <p className="text-xs text-slate-500 uppercase tracking-wider mb-1 font-bold">Range Boundary (Optional)</p>
+            <p className="text-xl font-bold text-slate-200">
+              {date2 ? format(parseISO(date2), 'MMM dd, yyyy') : 'Add Range...'}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center group-hover:bg-orange-500/10 transition-colors">
+            <Calendar className="text-slate-500 group-hover:text-orange-400 transition-colors" size={20} />
+          </div>
+          <input
             type="date"
-            value={dateTo}
-            onChange={(e) => setDateTo(e.target.value)}
-            className="bg-slate-900/50 [color-scheme:dark]"
+            value={date2}
+            onChange={(e) => { setDate2(e.target.value); setPreset(''); }}
+            className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
           />
         </div>
       </div>
 
+      {/* Row 2: Search and Selects */}
+      <div className="flex flex-col lg:flex-row items-center gap-4 mb-6">
+        <div className="relative flex-1 w-full">
+          <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" />
+          <Input
+            placeholder="Search by customer name or phone..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-11 bg-[#1a1f2e] w-full border-slate-700/60 h-11 shadow-sm"
+          />
+        </div>
+        
+        <div className="flex gap-3 w-full lg:w-auto">
+          <Select
+            value={preset === 'today' || preset === 'yesterday' ? preset : 'day-default'}
+            onChange={(e) => applyPreset(e.target.value)}
+            className="flex-1 lg:w-40 bg-[#1a1f2e] border-slate-700/60 h-11 shadow-sm"
+          >
+            <option value="day-default" disabled hidden>Day...</option>
+            <option value="today">Today</option>
+            <option value="yesterday">Yesterday</option>
+          </Select>
+          
+          <Select
+            value={preset === 'this-week' || preset === 'last-week' ? preset : 'week-default'}
+            onChange={(e) => applyPreset(e.target.value)}
+            className="flex-1 lg:w-40 bg-[#1a1f2e] border-slate-700/60 h-11 shadow-sm"
+          >
+            <option value="week-default" disabled hidden>Week...</option>
+            <option value="this-week">This Week</option>
+            <option value="last-week">Last Week</option>
+          </Select>
+          
+          <Select
+            value={preset === 'this-month' || preset === 'last-month' ? preset : 'month-default'}
+            onChange={(e) => applyPreset(e.target.value)}
+            className="flex-1 lg:w-40 bg-[#1a1f2e] border-slate-700/60 h-11 shadow-sm"
+          >
+            <option value="month-default" disabled hidden>Month...</option>
+            <option value="this-month">This Month</option>
+            <option value="last-month">Last Month</option>
+          </Select>
+        </div>
+      </div>
+
       {/* Table Container */}
-      <div className="rounded-xl border border-slate-700/60 bg-[#1a1f2e] overflow-auto max-h-[calc(100vh-280px)] relative">
+      <div className="rounded-xl border border-slate-700/60 bg-[#1a1f2e] overflow-auto max-h-[calc(100vh-320px)] relative shadow-md">
         <table className="w-full text-sm relative">
           <thead className="sticky top-0 z-10 bg-[#1a1f2e] shadow-[inset_0_-1px_0_0_rgba(51,65,85,0.6)]">
             <tr>
