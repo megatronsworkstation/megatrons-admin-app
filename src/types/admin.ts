@@ -1,4 +1,4 @@
-export type SessionStatus = 'ongoing' | 'completed' | 'paused' | 'extended';
+export type SessionStatus = 'active' | 'pending' | 'completed';
 export type PlanType = 'hourly' | 'daily' | 'monthly';
 export type PaymentStatus = 'pending' | 'successful' | 'failed';
 

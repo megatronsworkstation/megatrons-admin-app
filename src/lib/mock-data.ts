@@ -13,7 +13,7 @@ export const MOCK_ACTIVE_SESSIONS: ActiveSession[] = [
     expectedCheckoutTime: new Date(Date.now() + 90 * 60 * 1000).toISOString(),
     unitsTotal: 240,
     unitsRemaining: 90,
-    status: 'ongoing',
+    status: 'active',
     deskNumber: 3,
   },
   {
@@ -28,7 +28,7 @@ export const MOCK_ACTIVE_SESSIONS: ActiveSession[] = [
     expectedCheckoutTime: new Date(Date.now() + 22 * 60 * 1000).toISOString(),
     unitsTotal: 240,
     unitsRemaining: 22,
-    status: 'ongoing',
+    status: 'active',
     deskNumber: 7,
   },
   {
@@ -42,7 +42,7 @@ export const MOCK_ACTIVE_SESSIONS: ActiveSession[] = [
     checkInTime: new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString(),
     unitsTotal: 20,
     unitsRemaining: 16,
-    status: 'ongoing',
+    status: 'active',
     deskNumber: 12,
   },
   {
@@ -56,7 +56,7 @@ export const MOCK_ACTIVE_SESSIONS: ActiveSession[] = [
     checkInTime: new Date(Date.now() - 45 * 60 * 1000).toISOString(),
     unitsTotal: 1,
     unitsRemaining: 1,
-    status: 'ongoing',
+    status: 'active',
     deskNumber: 2,
   },
   {
@@ -71,7 +71,7 @@ export const MOCK_ACTIVE_SESSIONS: ActiveSession[] = [
     expectedCheckoutTime: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
     unitsTotal: 240,
     unitsRemaining: 5,
-    status: 'ongoing',
+    status: 'active',
     deskNumber: 15,
   },
   {
@@ -85,7 +85,7 @@ export const MOCK_ACTIVE_SESSIONS: ActiveSession[] = [
     checkInTime: new Date(Date.now() - 2.5 * 60 * 60 * 1000).toISOString(),
     unitsTotal: 10,
     unitsRemaining: 4,
-    status: 'paused',
+    status: 'pending',
     deskNumber: 9,
   },
   {
@@ -99,7 +99,7 @@ export const MOCK_ACTIVE_SESSIONS: ActiveSession[] = [
     expectedCheckoutTime: new Date(Date.now() + 2.5 * 60 * 60 * 1000).toISOString(),
     unitsTotal: 240,
     unitsRemaining: 150,
-    status: 'ongoing',
+    status: 'active',
     deskNumber: 18,
   },
   {
@@ -113,7 +113,7 @@ export const MOCK_ACTIVE_SESSIONS: ActiveSession[] = [
     checkInTime: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
     unitsTotal: 20,
     unitsRemaining: 9,
-    status: 'extended',
+    status: 'active',
     deskNumber: 5,
   },
 ];
@@ -211,7 +211,7 @@ export const MOCK_SESSION_LOGS: SessionLog[] = [
     checkInTime: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
     durationMinutes: undefined,
     authorizedBy: 'Joseph Taiwo',
-    status: 'ongoing',
+    status: 'active',
   },
   {
     logId: 'log_002',
@@ -245,7 +245,7 @@ export const MOCK_SESSION_LOGS: SessionLog[] = [
     planName: '4-Hour Pass',
     checkInTime: new Date(Date.now() - 3.5 * 60 * 60 * 1000).toISOString(),
     authorizedBy: 'Joseph Taiwo',
-    status: 'ongoing',
+    status: 'active',
   },
   {
     logId: 'log_005',
@@ -267,7 +267,7 @@ export const MOCK_SESSION_LOGS: SessionLog[] = [
     planName: '20-Day Pass',
     checkInTime: new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString(),
     authorizedBy: 'Joseph Taiwo',
-    status: 'ongoing',
+    status: 'active',
   },
   {
     logId: 'log_007',

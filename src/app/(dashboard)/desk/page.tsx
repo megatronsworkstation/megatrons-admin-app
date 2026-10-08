@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { UserPlus, Timer, Clock, Users, LogOut, Edit2 } from 'lucide-react';
+import { UserPlus, Timer, Users, LogOut, Edit2, Check } from 'lucide-react';
 import { useDeskStore } from '@/store/desk-store';
 import { WalkInRegistration } from '@/components/desk/WalkInRegistration';
 import { Button } from '@/components/ui/button';
@@ -17,9 +17,15 @@ function getSecondsRemaining(expectedCheckout?: string): number {
 
 function LiveTimerCell({ session }: { session: ActiveSession }) {
   const [secondsLeft, setSecondsLeft] = useState(() => getSecondsRemaining(session.expectedCheckoutTime));
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    if (session.planType !== 'hourly' || session.status === 'paused') return;
+    setMounted(true);
+    // Sync immediately on client mount
+    setSecondsLeft(getSecondsRemaining(session.expectedCheckoutTime));
+    
+    // Only tick down if it's an active hourly session
+    if (session.planType !== 'hourly' || session.status !== 'active') return;
     const interval = setInterval(() => {
       setSecondsLeft(getSecondsRemaining(session.expectedCheckoutTime));
     }, 1000);
@@ -39,34 +45,47 @@ function LiveTimerCell({ session }: { session: ActiveSession }) {
     );
   }
 
+  // Prevent hydration mismatch by rendering a static placeholder during SSR
+  if (!mounted) {
+    return (
+      <div className="font-mono text-sm font-bold tracking-tight flex items-center gap-1.5 text-slate-500">
+        <Timer size={14} className="opacity-70" />
+        --:--
+      </div>
+    );
+  }
+
   const isExpired = secondsLeft === 0;
   const isCritical = secondsLeft <= 5 * 60 && secondsLeft > 0;
   const isExpiring = secondsLeft <= 30 * 60 && secondsLeft > 5 * 60;
+
+  // If pending, just show static time
+  const displayTime = session.status === 'pending'
+    ? formatDuration(session.unitsRemaining * 60) // Assuming unitsRemaining is in minutes for hourly passes before start
+    : (isExpired ? 'TIME UP' : formatDuration(secondsLeft));
 
   return (
     <div
       className={cn(
         'font-mono text-sm font-bold tracking-tight flex items-center gap-1.5',
-        isExpired && 'text-red-400 animate-pulse-red',
-        isCritical && !isExpired && 'text-red-400',
-        isExpiring && 'text-amber-400',
-        !isExpired && !isCritical && !isExpiring && 'text-slate-200'
+        isExpired && session.status === 'active' && 'text-red-400 animate-pulse-red',
+        isCritical && !isExpired && session.status === 'active' && 'text-red-400',
+        isExpiring && session.status === 'active' && 'text-amber-400',
+        (!isExpired && !isCritical && !isExpiring) || session.status === 'pending' ? 'text-slate-200' : ''
       )}
     >
       <Timer size={14} className="opacity-70" />
-      {isExpired ? 'TIME UP' : formatDuration(secondsLeft)}
+      {displayTime}
     </div>
   );
 }
 
 export default function DeskPage() {
-  const { sessions, checkOutSession } = useDeskStore();
+  const { sessions, checkOutSession, checkInSession } = useDeskStore();
   const [walkInOpen, setWalkInOpen] = useState(false);
+  const [filter, setFilter] = useState<'active' | 'pending'>('active');
 
-  const ongoingSessions = sessions.filter((s) => s.status !== 'completed');
-  const hourlyCount = ongoingSessions.filter((s) => s.planType === 'hourly').length;
-  const multiDayCount = ongoingSessions.filter((s) => s.planType !== 'hourly').length;
-  const pausedCount = sessions.filter((s) => s.status === 'paused').length;
+  const filteredSessions = sessions.filter((s) => s.status === filter);
 
   return (
     <>
@@ -82,26 +101,30 @@ export default function DeskPage() {
         </Button>
       </div>
 
-      {/* Pills Header */}
-      <div className="flex items-center gap-3 mb-4">
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 shadow-sm">
-          <Users size={14} className="text-slate-400" />
-          <span className="text-sm font-semibold text-slate-200">{ongoingSessions.length} Occupants</span>
-        </div>
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-orange-500/10 border border-orange-500/20 shadow-sm">
-          <Timer size={14} className="text-orange-400" />
-          <span className="text-sm font-semibold text-orange-400">{hourlyCount} Hourly</span>
-        </div>
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 shadow-sm">
-          <Clock size={14} className="text-blue-400" />
-          <span className="text-sm font-semibold text-blue-400">{multiDayCount} Day/Monthly</span>
-        </div>
-        {pausedCount > 0 && (
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-500/10 border border-slate-500/20 shadow-sm">
-            <div className="w-2 h-2 rounded-full bg-slate-400" />
-            <span className="text-sm font-semibold text-slate-300">{pausedCount} Paused</span>
-          </div>
-        )}
+      {/* Filter Tabs */}
+      <div className="flex items-center gap-2 mb-4">
+        <button
+          onClick={() => setFilter('active')}
+          className={cn(
+            'px-4 py-1.5 rounded-full text-sm font-medium transition-colors shadow-sm border',
+            filter === 'active'
+              ? 'bg-orange-500/20 text-orange-400 border-orange-500/30'
+              : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
+          )}
+        >
+          Active
+        </button>
+        <button
+          onClick={() => setFilter('pending')}
+          className={cn(
+            'px-4 py-1.5 rounded-full text-sm font-medium transition-colors shadow-sm border',
+            filter === 'pending'
+              ? 'bg-orange-500/20 text-orange-400 border-orange-500/30'
+              : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
+          )}
+        >
+          Pending
+        </button>
       </div>
 
       {/* Table Container */}
@@ -118,7 +141,7 @@ export default function DeskPage() {
             </tr>
           </thead>
           <tbody>
-            {ongoingSessions.map((session) => (
+            {filteredSessions.map((session) => (
               <tr
                 key={session.sessionId}
                 className={cn(
@@ -137,10 +160,8 @@ export default function DeskPage() {
                   <LiveTimerCell session={session} />
                 </td>
                 <td className="px-5 py-4">
-                  {session.status === 'paused' ? (
-                    <Badge variant="muted">Paused</Badge>
-                  ) : session.status === 'extended' ? (
-                    <Badge variant="warning">Extended</Badge>
+                  {session.status === 'pending' ? (
+                    <Badge variant="warning">Pending</Badge>
                   ) : (
                     <Badge variant="success">Active</Badge>
                   )}
@@ -150,9 +171,15 @@ export default function DeskPage() {
                     <Button size="icon" variant="ghost" className="text-slate-400 hover:text-slate-200" title="Edit">
                       <Edit2 size={16} />
                     </Button>
-                    <Button size="icon" variant="danger" onClick={() => checkOutSession(session.sessionId)} title="Check Out">
-                      <LogOut size={16} />
-                    </Button>
+                    {session.status === 'pending' ? (
+                      <Button size="icon" variant="success" onClick={() => checkInSession(session.sessionId)} title="Check In">
+                        <Check size={16} />
+                      </Button>
+                    ) : (
+                      <Button size="icon" variant="danger" onClick={() => checkOutSession(session.sessionId)} title="Check Out">
+                        <LogOut size={16} />
+                      </Button>
+                    )}
                   </div>
                 </td>
               </tr>
@@ -160,10 +187,10 @@ export default function DeskPage() {
           </tbody>
         </table>
         
-        {ongoingSessions.length === 0 && (
+        {filteredSessions.length === 0 && (
           <div className="flex flex-col items-center justify-center h-48 text-center bg-[#1a1f2e]">
             <Users size={32} className="text-slate-700 mb-3" />
-            <p className="text-slate-400 text-sm">No active sessions right now</p>
+            <p className="text-slate-400 text-sm">No {filter} sessions right now</p>
           </div>
         )}
       </div>

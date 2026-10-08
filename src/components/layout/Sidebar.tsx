@@ -12,6 +12,7 @@ import {
   ChevronRight,
   LogOut,
   Zap,
+  Package,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useStaffAuth } from '@/context/StaffAuthContext';
@@ -20,6 +21,7 @@ const NAV_ITEMS = [
   { href: '/desk', label: 'Desk', icon: LayoutDashboard },
   { href: '/payments', label: 'Payments', icon: CreditCard },
   { href: '/sessions', label: 'Sessions', icon: ClipboardList },
+  { href: '/catalogue', label: 'Catalogue', icon: Package },
   { href: '/analytics', label: 'Analytics', icon: BarChart3 },
 ];
 

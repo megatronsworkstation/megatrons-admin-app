@@ -21,7 +21,7 @@ export default function LoginPage() {
     setError('');
     setLoading(true);
     try {
-      await login(password);
+      await login(email, password);
       router.push('/desk');
     } catch {
       setError('Invalid credentials. Please try again.');
