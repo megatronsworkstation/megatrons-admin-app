@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { UserPlus, Timer, Users, LogOut, Edit2, Check } from 'lucide-react';
+import { UserPlus, Timer, Users, LogOut, Check, Search, RefreshCw, AlertCircle } from 'lucide-react';
 import { useDeskStore } from '@/store/desk-store';
 import { WalkInRegistration } from '@/components/desk/WalkInRegistration';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { cn, formatDuration } from '@/lib/utils';
 import type { ActiveSession } from '@/types/admin';
@@ -59,9 +60,9 @@ function LiveTimerCell({ session }: { session: ActiveSession }) {
   const isCritical = secondsLeft <= 5 * 60 && secondsLeft > 0;
   const isExpiring = secondsLeft <= 30 * 60 && secondsLeft > 5 * 60;
 
-  // If pending, just show static time
+  // If pending, just show static duration
   const displayTime = session.status === 'pending'
-    ? formatDuration(session.unitsRemaining * 60) // Assuming unitsRemaining is in minutes for hourly passes before start
+    ? formatDuration(session.unitsRemaining * 60)
     : (isExpired ? 'TIME UP' : formatDuration(secondsLeft));
 
   return (
@@ -81,11 +82,42 @@ function LiveTimerCell({ session }: { session: ActiveSession }) {
 }
 
 export default function DeskPage() {
-  const { sessions, checkOutSession, checkInSession } = useDeskStore();
+  const { sessions, loading, error, fetchSessions, checkOutSession, checkInSession } = useDeskStore();
   const [walkInOpen, setWalkInOpen] = useState(false);
   const [filter, setFilter] = useState<'active' | 'pending'>('active');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
 
-  const filteredSessions = sessions.filter((s) => s.status === filter);
+  useEffect(() => {
+    fetchSessions();
+  }, [fetchSessions]);
+
+  const activeCount = sessions.filter((s) => s.status === 'active').length;
+  const pendingCount = sessions.filter((s) => s.status === 'pending').length;
+
+  const filteredSessions = sessions.filter((s) => {
+    if (s.status !== filter) return false;
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      (s.customerName || '').toLowerCase().includes(q) ||
+      (s.preferredName || '').toLowerCase().includes(q) ||
+      (s.phone || '').includes(q) ||
+      (s.planName || '').toLowerCase().includes(q)
+    );
+  });
+
+  const handleCheckIn = async (purchaseId: string) => {
+    setActionLoadingId(purchaseId);
+    await checkInSession(purchaseId);
+    setActionLoadingId(null);
+  };
+
+  const handleCheckOut = async (sessionId: string) => {
+    setActionLoadingId(sessionId);
+    await checkOutSession(sessionId);
+    setActionLoadingId(null);
+  };
 
   return (
     <>
@@ -101,30 +133,73 @@ export default function DeskPage() {
         </Button>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="flex items-center gap-2 mb-4">
-        <button
-          onClick={() => setFilter('active')}
-          className={cn(
-            'px-4 py-1.5 rounded-full text-sm font-medium transition-colors shadow-sm border',
-            filter === 'active'
-              ? 'bg-orange-500/20 text-orange-400 border-orange-500/30'
-              : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
-          )}
-        >
-          Active
-        </button>
-        <button
-          onClick={() => setFilter('pending')}
-          className={cn(
-            'px-4 py-1.5 rounded-full text-sm font-medium transition-colors shadow-sm border',
-            filter === 'pending'
-              ? 'bg-orange-500/20 text-orange-400 border-orange-500/30'
-              : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
-          )}
-        >
-          Pending
-        </button>
+      {error && (
+        <div className="flex items-center gap-2 p-3 mb-4 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
+          <AlertCircle size={16} />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* Filter Tabs & Search Controls */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-4">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setFilter('active')}
+            className={cn(
+              'px-4 py-1.5 rounded-full text-sm font-medium transition-colors shadow-sm border flex items-center gap-1.5',
+              filter === 'active'
+                ? 'bg-orange-500/20 text-orange-400 border-orange-500/30'
+                : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
+            )}
+          >
+            <span>Active</span>
+            <span className={cn(
+              'px-1.5 py-0.2 rounded-full text-xs font-semibold',
+              filter === 'active' ? 'bg-orange-500/30 text-orange-300' : 'bg-slate-700 text-slate-400'
+            )}>
+              {activeCount}
+            </span>
+          </button>
+          <button
+            onClick={() => setFilter('pending')}
+            className={cn(
+              'px-4 py-1.5 rounded-full text-sm font-medium transition-colors shadow-sm border flex items-center gap-1.5',
+              filter === 'pending'
+                ? 'bg-orange-500/20 text-orange-400 border-orange-500/30'
+                : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
+            )}
+          >
+            <span>Pending</span>
+            <span className={cn(
+              'px-1.5 py-0.2 rounded-full text-xs font-semibold',
+              filter === 'pending' ? 'bg-orange-500/30 text-orange-300' : 'bg-slate-700 text-slate-400'
+            )}>
+              {pendingCount}
+            </span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 sm:w-64">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+            <Input
+              placeholder="Search customer, phone or plan..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-9 h-9 text-xs bg-[#1a1f2e] border-slate-700/60"
+            />
+          </div>
+          <Button
+            size="icon"
+            variant="outline"
+            className="h-9 w-9 shrink-0 border-slate-700/60"
+            onClick={() => fetchSessions()}
+            disabled={loading}
+            title="Refresh sessions"
+          >
+            <RefreshCw size={14} className={cn(loading && 'animate-spin text-orange-400')} />
+          </Button>
+        </div>
       </div>
 
       {/* Table Container */}
@@ -151,7 +226,7 @@ export default function DeskPage() {
               >
                 <td className="px-5 py-4">
                   <p className="font-semibold text-slate-200 text-base">{session.preferredName || session.customerName}</p>
-                  <p className="text-sm text-slate-500 mt-0.5">{session.phone}</p>
+                  <p className="text-sm text-slate-500 mt-0.5">{session.phone || 'No phone provided'}</p>
                 </td>
                 <td className="px-5 py-4">
                   <span className="text-slate-300 font-medium">{session.planName}</span>
@@ -168,16 +243,29 @@ export default function DeskPage() {
                 </td>
                 <td className="px-5 py-4">
                   <div className="flex items-center justify-end gap-2">
-                    <Button size="icon" variant="ghost" className="text-slate-400 hover:text-slate-200" title="Edit">
-                      <Edit2 size={16} />
-                    </Button>
                     {session.status === 'pending' ? (
-                      <Button size="icon" variant="success" onClick={() => checkInSession(session.sessionId)} title="Check In">
-                        <Check size={16} />
+                      <Button
+                        size="sm"
+                        variant="success"
+                        className="h-8 gap-1.5 px-3 text-xs font-semibold"
+                        onClick={() => handleCheckIn(session.sessionId)}
+                        disabled={actionLoadingId === session.sessionId}
+                        loading={actionLoadingId === session.sessionId}
+                        title="Check In customer"
+                      >
+                        <Check size={14} /> Check In
                       </Button>
                     ) : (
-                      <Button size="icon" variant="danger" onClick={() => checkOutSession(session.sessionId)} title="Check Out">
-                        <LogOut size={16} />
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        className="h-8 gap-1.5 px-3 text-xs font-semibold"
+                        onClick={() => handleCheckOut(session.sessionId)}
+                        disabled={actionLoadingId === session.sessionId}
+                        loading={actionLoadingId === session.sessionId}
+                        title="Check Out customer"
+                      >
+                        <LogOut size={14} /> Check Out
                       </Button>
                     )}
                   </div>
@@ -187,15 +275,30 @@ export default function DeskPage() {
           </tbody>
         </table>
         
-        {filteredSessions.length === 0 && (
+        {loading && sessions.length === 0 && (
+          <div className="flex flex-col items-center justify-center h-48 text-center bg-[#1a1f2e]">
+            <RefreshCw size={26} className="text-orange-400 animate-spin mb-3" />
+            <p className="text-slate-400 text-sm">Loading sessions from database...</p>
+          </div>
+        )}
+
+        {!loading && filteredSessions.length === 0 && (
           <div className="flex flex-col items-center justify-center h-48 text-center bg-[#1a1f2e]">
             <Users size={32} className="text-slate-700 mb-3" />
-            <p className="text-slate-400 text-sm">No {filter} sessions right now</p>
+            <p className="text-slate-400 text-sm">
+              {searchQuery ? `No ${filter} sessions matching "${searchQuery}"` : `No ${filter} sessions right now`}
+            </p>
           </div>
         )}
       </div>
 
-      <WalkInRegistration open={walkInOpen} onClose={() => setWalkInOpen(false)} />
+      <WalkInRegistration
+        open={walkInOpen}
+        onClose={() => {
+          setWalkInOpen(false);
+          fetchSessions();
+        }}
+      />
     </>
   );
 }
