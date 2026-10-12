@@ -2,13 +2,11 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { ADMIN_AUTH_CONFIG } from '@/config/admin-auth.config';
 
 export function middleware(request: NextRequest) {
-  // Bypass only if explicitly disabled during early local development
-  if (!ADMIN_AUTH_CONFIG.ENFORCE_AUTH) {
-    return NextResponse.next();
-  }
-
   const { pathname } = request.nextUrl;
-  const staffToken = request.cookies.get(ADMIN_AUTH_CONFIG.AUTH_COOKIE_NAME)?.value;
+  const staffToken =
+    request.cookies.get(ADMIN_AUTH_CONFIG.AUTH_COOKIE_NAME)?.value ||
+    request.cookies.get('mg_session')?.value ||
+    request.cookies.get('__Host-mg_session')?.value;
   const isLoginPage = pathname === ADMIN_AUTH_CONFIG.SIGN_IN_ROUTE;
 
   // 1. Unauthenticated user attempting to access any dashboard route

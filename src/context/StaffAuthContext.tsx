@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { fetchApi } from '@/lib/api';
 
 export interface StaffUser {
   id: string;
@@ -10,18 +11,11 @@ export interface StaffUser {
   workstationLocation: string;
 }
 
-const INITIAL_MOCK_STAFF: StaffUser = {
-  id: 'stf_dev_001',
-  name: 'Joseph Taiwo',
-  email: 'staff@megatronsworkstation.com',
-  role: 'admin',
-  workstationLocation: 'Main Hub',
-};
-
 interface StaffAuthContextType {
   staff: StaffUser | null;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginWithGoogle: () => Promise<void>;
   logout: () => void;
 }
 
@@ -31,22 +25,58 @@ export function StaffAuthProvider({ children }: { children: React.ReactNode }) {
   const [staff, setStaff] = useState<StaffUser | null>(null);
 
   useEffect(() => {
-    if (document.cookie.includes('megatron_staff_token')) {
-      setStaff(INITIAL_MOCK_STAFF);
+    async function resolveCurrentStaff() {
+      try {
+        const profile = await fetchApi<{
+          id: string;
+          name: string | null;
+          email: string;
+          role: string;
+        }>('/me');
+        if (profile && (profile.role === 'ADMIN' || profile.role === 'admin')) {
+          setStaff({
+            id: profile.id,
+            name: profile.name || 'Admin',
+            email: profile.email,
+            role: 'admin',
+            workstationLocation: 'Main Hub',
+          });
+        } else {
+          setStaff(null);
+          if (profile) {
+            logout();
+          }
+        }
+      } catch {
+        setStaff(null);
+      }
     }
+
+    resolveCurrentStaff();
   }, []);
 
-  const login = async (email: string, pass: string) => {
-    // Hardcoded credentials for the base admin for now
-    if (email !== INITIAL_MOCK_STAFF.email || pass !== 'admin123') {
-      throw new Error('Invalid credentials');
+  const loginWithGoogle = async () => {
+    try {
+      const returnUrl = typeof window !== 'undefined' ? `${window.location.origin}/desk` : '/desk';
+      const res = await fetchApi<{ url: string }>(`/auth/oauth/google/url?intent=LOGIN&returnPath=${encodeURIComponent(returnUrl)}`);
+      if (res?.url) {
+        window.location.href = res.url;
+      }
+    } catch (e) {
+      console.error('Failed to start Google sign-in', e);
+      throw e;
     }
-    document.cookie = "megatron_staff_token=mock_token_123; path=/; max-age=86400;";
-    setStaff(INITIAL_MOCK_STAFF);
+  };
+
+  const login = async (_email: string, _pass: string) => {
+    throw new Error('Password authentication is disabled. Please sign in with your authorized admin Google account.');
   };
 
   const logout = () => {
-    document.cookie = "megatron_staff_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT;";
+    fetchApi('/auth/logout', { method: 'POST' }).catch(() => {});
+    document.cookie = 'mg_session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT;';
+    document.cookie = '__Host-mg_session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT;';
+    document.cookie = 'megatron_staff_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT;';
     setStaff(null);
     window.location.href = '/login';
   };
@@ -57,6 +87,7 @@ export function StaffAuthProvider({ children }: { children: React.ReactNode }) {
         staff,
         isAuthenticated: !!staff,
         login,
+        loginWithGoogle,
         logout,
       }}
     >
