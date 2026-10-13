@@ -42,9 +42,9 @@ export function ReceiptApprovalModal({ payment, onClose, onApprove, onReject }: 
   const submittedDate = payment.submittedAt || payment.createdAt;
   const method = payment.paymentMethod || payment.paymentInstructions?.provider || 'bank_transfer';
   const pi = payment.paymentInstructions || {};
-  const bankName = pi.bankName || 'Guarantee Trust Bank';
-  const accountName = pi.accountName || 'Megatron Workstation';
-  const accountNumber = pi.accountNumber || '0123456789';
+  const bankName = pi.bankName || 'N/A';
+  const accountName = pi.accountName || 'N/A';
+  const accountNumber = pi.accountNumber || 'N/A';
 
   const receiptUrl = payment.receiptImageUrl || payment.receiptUrl || `https://placehold.co/600x800/101726/f97316?text=Bank+Transfer+Receipt%0A${encodeURIComponent(ref)}%0A${encodeURIComponent(Math.round(amount / 100).toLocaleString())}+NGN`;
 

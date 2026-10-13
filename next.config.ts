@@ -1,12 +1,17 @@
 import type { NextConfig } from 'next';
 
+const API_BASE_URL =
+  process.env.API_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  'http://localhost:4000';
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   async rewrites() {
     return [
       {
-        source: '/api/v1/:path*',
-        destination: 'http://localhost:4000/v1/:path*',
+        source: '/api/:path*',
+        destination: `${API_BASE_URL}/:path*`,
       },
     ];
   },
