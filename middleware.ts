@@ -8,9 +8,10 @@ export function middleware(request: NextRequest) {
     request.cookies.get('mg_session')?.value ||
     request.cookies.get('__Host-mg_session')?.value;
   const isLoginPage = pathname === ADMIN_AUTH_CONFIG.SIGN_IN_ROUTE;
+  const isAuthCallback = pathname.startsWith('/auth');
 
   // 1. Unauthenticated user attempting to access any dashboard route
-  if (!staffToken && !isLoginPage) {
+  if (!staffToken && !isLoginPage && !isAuthCallback) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = ADMIN_AUTH_CONFIG.SIGN_IN_ROUTE;
     loginUrl.searchParams.set('redirectTo', pathname);
