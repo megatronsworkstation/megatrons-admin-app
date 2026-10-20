@@ -73,11 +73,13 @@ export function AdminRealtimeProvider({ children }: { children: React.ReactNode 
 
     eventTypes.forEach((type) => {
       channel.on('broadcast', { event: type }, ({ payload }) => {
+        console.log(`[AdminRealtime] ⚡ Event received [${type}]:`, payload);
         handleIncoming(type, payload);
       });
     });
 
-    channel.subscribe((status) => {
+    channel.subscribe((status, err) => {
+      console.log(`[AdminRealtime] 📡 Channel "admin:events" status:`, status, err || '');
       if (status === 'SUBSCRIBED') {
         setIsConnected(true);
       } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR') {
