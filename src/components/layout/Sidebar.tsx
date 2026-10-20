@@ -33,34 +33,34 @@ export function Sidebar() {
   return (
     <aside
       className={cn(
-        'flex flex-col h-full bg-[#111827] border-r border-slate-800 transition-all duration-300',
+        'app-taskbar flex flex-col h-full bg-[#002b1a] border-r border-green-950 transition-all duration-300',
         collapsed ? 'w-16' : 'w-[220px]'
       )}
     >
       {/* Logo & Toggle */}
       <button
         onClick={() => setCollapsed((c) => !c)}
-        className="flex items-center gap-3 px-4 py-5 border-b border-slate-800 w-full hover:bg-slate-800/50 transition-colors group cursor-pointer text-left focus:outline-none"
+        className="flex items-center gap-3 px-4 py-5 border-b border-green-950 w-full hover:bg-white/10 transition-colors group cursor-pointer text-left focus:outline-none"
         title={collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
       >
-        <div className="relative flex-shrink-0 w-8 h-8 rounded-lg bg-orange-500 flex items-center justify-center overflow-hidden">
+        <div className="relative flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center overflow-hidden">
           {/* Default Logo */}
           <div className="absolute inset-0 flex items-center justify-center transition-opacity duration-200 group-hover:opacity-0">
-            <Zap size={16} className="text-white" />
+            <img src="/logo.png" alt="Megatron-logo" className="h-full w-full object-contain" />
           </div>
           {/* Hover Icon */}
-          <div className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100 bg-orange-600">
+          <div className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100">
             {collapsed ? (
-              <ChevronRight size={18} className="text-white" />
+              <ChevronRight size={18} className="text-[var(--foreground)]" />
             ) : (
-              <ChevronLeft size={18} className="text-white" />
+              <ChevronLeft size={18}    className="text-[var(--foreground)]" />
             )}
           </div>
         </div>
         {!collapsed && (
           <div>
             <div className="text-sm font-bold text-white leading-none">Megatron</div>
-            <div className="text-xs text-slate-500 mt-0.5">Staff Console</div>
+            <div className="text-xs t mt-0.5 text-white">Staff Console</div>
           </div>
         )}
       </button>
@@ -76,7 +76,7 @@ export function Sidebar() {
               className={cn(
                 'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all group',
                 active
-                  ? 'bg-orange-500/20 text-orange-400 font-semibold'
+                  ? 'bg-green-500/20 text-green-400 font-semibold'
                   : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
               )}
               title={collapsed ? label : undefined}
@@ -91,8 +91,8 @@ export function Sidebar() {
       {/* Staff info */}
       {!collapsed && staff && (
         <div className="px-4 py-3 border-t border-slate-800">
-          <div className="text-xs text-slate-500 truncate">{staff.name}</div>
-          <div className="text-xs text-orange-400 capitalize">{staff.role}</div>
+          <div className="text-xs text-white truncate">{staff.name}</div>
+          <div className="text-xs text-white capitalize">{staff.role}</div>
         </div>
       )}
 

@@ -98,7 +98,7 @@ export function QuickSearchDialog() {
             placeholder="Search by name, phone, or email..."
             className="flex-1 bg-transparent text-slate-100 placeholder:text-slate-500 text-sm focus:outline-none"
           />
-          {searching && <Loader2 size={14} className="text-orange-400 animate-spin" />}
+          {searching && <Loader2 size={14} className="text-green-400 animate-spin" />}
           {query && !searching && (
             <button onClick={() => setQuery('')} className="text-slate-500 hover:text-slate-200">
               <X size={14} />

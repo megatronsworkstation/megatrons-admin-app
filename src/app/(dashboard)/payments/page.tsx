@@ -47,11 +47,11 @@ function CustomSelect({ value, onChange, options, placeholder, className }: any)
                 onClick={() => { onChange(o.value); setOpen(false); }}
                 className={cn(
                   "flex items-center justify-between px-4 py-2.5 text-sm cursor-pointer transition-colors",
-                  o.value === value ? "bg-orange-500/10 text-orange-400 font-medium" : "text-slate-300 hover:bg-slate-800"
+                  o.value === value ? "bg-green-500/10 text-green-400 font-medium" : "text-slate-300 hover:bg-slate-800"
                 )}
               >
                 {o.label}
-                {o.value === value && <Check size={14} className="text-orange-400" />}
+                {o.value === value && <Check size={14} className="text-green-400" />}
               </div>
             ))}
           </div>
@@ -82,10 +82,10 @@ function DatePickerPill({ date, onChange, placeholder }: any) {
         onClick={() => setOpen(!open)}
         className={cn(
           "flex items-center gap-2.5 h-11 px-4 bg-[#1a1f2e] border border-slate-700/60 rounded-md cursor-pointer hover:border-slate-500 transition-colors shadow-sm whitespace-nowrap",
-          open && "border-orange-500/50 ring-1 ring-orange-500/50"
+          open && "border-green-500/50 ring-1 ring-green-500/50"
         )}
       >
-        <Calendar size={15} className={open ? "text-orange-400" : "text-slate-500"} />
+        <Calendar size={15} className={open ? "text-green-400" : "text-slate-500"} />
         <span className={date ? 'text-slate-200' : 'text-slate-500 font-medium'}>
           {date ? format(parseISO(date), 'MMM dd, yyyy') : placeholder}
         </span>
@@ -130,9 +130,9 @@ function DatePickerPill({ date, onChange, placeholder }: any) {
                     onClick={() => { onChange(format(d, 'yyyy-MM-dd')); setOpen(false); }}
                     className={cn(
                       "w-8 h-8 rounded-md text-sm flex items-center justify-center transition-all",
-                      isSelected ? "bg-orange-500 text-white font-bold shadow-md shadow-orange-500/20" : 
+                      isSelected ? "bg-green-500 text-[#002b1a] font-bold shadow-md shadow-green-500/20" :
                       isCurrentMonth ? "text-slate-200 hover:bg-slate-700" : "text-slate-600 hover:bg-slate-800",
-                      !isSelected && isToday && "border border-orange-500/50 text-orange-400"
+                      !isSelected && isToday && "border border-green-500/50 text-green-400"
                     )}
                   >
                     {format(d, 'd')}
@@ -416,7 +416,7 @@ export default function PaymentsPage() {
               <tr>
                 <td colSpan={7} className="px-5 py-16 text-center text-slate-500">
                   <div className="flex flex-col items-center justify-center gap-2">
-                    <RefreshCw size={20} className="animate-spin text-orange-400" />
+                    <RefreshCw size={20} className="animate-spin text-green-400" />
                     <p className="text-sm">Loading payments...</p>
                   </div>
                 </td>

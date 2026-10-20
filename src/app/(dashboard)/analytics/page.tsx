@@ -42,10 +42,10 @@ export default function AnalyticsPage() {
         </div>
         <div className="rounded-xl border border-slate-700/60 bg-[#1a1f2e] p-4">
           <div className="flex items-center gap-2 mb-2">
-            <TrendingUp size={16} className="text-orange-400" />
+            <TrendingUp size={16} className="text-green-400" />
             <span className="text-xs text-slate-500">Weekly Revenue</span>
           </div>
-          <p className="text-2xl font-bold text-orange-400">
+          <p className="text-2xl font-bold text-green-400">
             {formatKoboToNaira(weeklyRevenue.reduce((s, d) => s + d.revenueKobo, 0))}
           </p>
           <p className="text-xs text-slate-500 mt-1">this week</p>
@@ -71,7 +71,7 @@ export default function AnalyticsPage() {
               {peakHours.map((h) => (
                 <div key={h.hour} className="flex-1 flex flex-col items-center gap-1">
                   <div
-                    className="w-full rounded-t-sm bg-orange-500/70 hover:bg-orange-500 transition-colors"
+                    className="w-full rounded-t-sm bg-green-500/70 hover:bg-green-500 transition-colors"
                     style={{ height: `${(h.checkins / maxPeakCount) * 100}%` }}
                     title={`${h.checkins} check-ins`}
                   />
@@ -122,7 +122,7 @@ export default function AnalyticsPage() {
                 </div>
                 <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-orange-500 rounded-full transition-all"
+                    className="h-full bg-green-500 rounded-full transition-all"
                     style={{ width: `${(plan.count / maxPlanCount) * 100}%` }}
                   />
                 </div>
@@ -147,11 +147,11 @@ export default function AnalyticsPage() {
                     <span
                       className={`text-sm font-bold ${
                         i === 0
-                          ? 'text-amber-400'
+                          ? 'text-green-400'
                           : i === 1
-                          ? 'text-slate-400'
+                          ? 'text-green-400'
                           : i === 2
-                          ? 'text-orange-600'
+                          ? 'text-green-600'
                           : 'text-slate-600'
                       }`}
                     >
@@ -162,10 +162,10 @@ export default function AnalyticsPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-orange-400">
+                    <span className="text-sm font-bold text-green-400">
                       {formatKoboToNaira(customer.totalSpentKobo)}
                     </span>
-                    {i === 0 && <Badge variant="warning">Top Spender</Badge>}
+                    {i === 0 && <Badge variant="default">Top Spender</Badge>}
                   </div>
                 </div>
               ))}

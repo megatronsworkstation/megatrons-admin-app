@@ -148,14 +148,14 @@ export default function DeskPage() {
             className={cn(
               'px-4 py-1.5 rounded-full text-sm font-medium transition-colors shadow-sm border flex items-center gap-1.5',
               filter === 'active'
-                ? 'bg-orange-500/20 text-orange-400 border-orange-500/30'
+                ? 'bg-green-500/20 text-green-400 border-green-500/30'
                 : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
             )}
           >
             <span>Active</span>
             <span className={cn(
               'px-1.5 py-0.2 rounded-full text-xs font-semibold',
-              filter === 'active' ? 'bg-orange-500/30 text-orange-300' : 'bg-slate-700 text-slate-400'
+              filter === 'active' ? 'bg-green-500/30 text-green-300' : 'bg-slate-700 text-slate-400'
             )}>
               {activeCount}
             </span>
@@ -165,14 +165,14 @@ export default function DeskPage() {
             className={cn(
               'px-4 py-1.5 rounded-full text-sm font-medium transition-colors shadow-sm border flex items-center gap-1.5',
               filter === 'pending'
-                ? 'bg-orange-500/20 text-orange-400 border-orange-500/30'
+                ? 'bg-orange-100 text-orange-800 border-orange-300'
                 : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
             )}
           >
             <span>Pending</span>
             <span className={cn(
               'px-1.5 py-0.2 rounded-full text-xs font-semibold',
-              filter === 'pending' ? 'bg-orange-500/30 text-orange-300' : 'bg-slate-700 text-slate-400'
+              filter === 'pending' ? 'bg-orange-200 text-orange-900' : 'bg-slate-700 text-slate-400'
             )}>
               {pendingCount}
             </span>
@@ -197,7 +197,7 @@ export default function DeskPage() {
             disabled={loading}
             title="Refresh sessions"
           >
-            <RefreshCw size={14} className={cn(loading && 'animate-spin text-orange-400')} />
+            <RefreshCw size={14} className={cn(loading && 'animate-spin text-green-400')} />
           </Button>
         </div>
       </div>
@@ -221,7 +221,7 @@ export default function DeskPage() {
                 key={session.sessionId}
                 className={cn(
                   'border-b border-slate-700/40 last:border-0 transition-colors',
-                  session.planType === 'hourly' ? 'bg-orange-950/20 hover:bg-orange-950/30' : 'bg-blue-950/20 hover:bg-blue-950/30'
+                  session.planType === 'hourly' ? 'bg-green-950/20 hover:bg-green-950/30' : 'bg-blue-950/20 hover:bg-blue-950/30'
                 )}
               >
                 <td className="px-5 py-4">
@@ -277,7 +277,7 @@ export default function DeskPage() {
         
         {loading && sessions.length === 0 && (
           <div className="flex flex-col items-center justify-center h-48 text-center bg-[#1a1f2e]">
-            <RefreshCw size={26} className="text-orange-400 animate-spin mb-3" />
+            <RefreshCw size={26} className="text-green-400 animate-spin mb-3" />
             <p className="text-slate-400 text-sm">Loading sessions from database...</p>
           </div>
         )}

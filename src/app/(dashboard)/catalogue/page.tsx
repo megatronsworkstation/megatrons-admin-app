@@ -92,7 +92,7 @@ export default function CataloguePage() {
     <>
       <div className="mb-8 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-white mb-2">Catalogue</h1>
+          <h1 className="text-2xl font-bold text-[#002b1a] mb-2">Catalogue</h1>
           <p className="text-zinc-400">Manage your subscription plans, add-ons, and pricing tiers.</p>
         </div>
         {activeTab === 'PLANS' && (
@@ -110,7 +110,7 @@ export default function CataloguePage() {
         <button
           onClick={() => setActiveTab('PLANS')}
           className={`px-4 py-2 text-sm font-medium rounded-full transition-colors ${
-            activeTab === 'PLANS' ? 'bg-zinc-100 text-zinc-900' : 'bg-zinc-800/50 text-zinc-400 hover:text-zinc-200'
+            activeTab === 'PLANS' ? 'bg-green-500 text-[#002b1a]' : 'bg-zinc-800/50 text-zinc-400 hover:text-zinc-200'
           }`}
         >
           Plans
@@ -118,24 +118,24 @@ export default function CataloguePage() {
         <button
           onClick={() => setActiveTab('TYPES')}
           className={`px-4 py-2 text-sm font-medium rounded-full transition-colors ${
-            activeTab === 'TYPES' ? 'bg-zinc-100 text-zinc-900' : 'bg-zinc-800/50 text-zinc-400 hover:text-zinc-200'
+            activeTab === 'TYPES' ? 'bg-green-500 text-[#002b1a]' : 'bg-zinc-800/50 text-zinc-400 hover:text-zinc-200'
           }`}
         >
           Types
         </button>
       </div>
 
-      <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl overflow-hidden">
+      <div className="rounded-xl border border-slate-700/60 bg-[#1a1f2e] overflow-auto max-h-[calc(100vh-220px)] relative">
         {activeTab === 'PLANS' ? (
           <table className="w-full text-sm text-left">
-            <thead className="text-xs text-zinc-400 bg-zinc-800/50 border-b border-zinc-800">
+            <thead className="text-xs text-zinc-400 border-b border-zinc-800">
               <tr>
-                <th className="px-4 py-3 font-medium">Name</th>
-                <th className="px-4 py-3 font-medium">Price</th>
-                <th className="px-4 py-3 font-medium">Duration</th>
-                <th className="px-4 py-3 font-medium">Type</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 font-medium text-right">Actions</th>
+                <th className="px-4 py-3 font-medium">NAME</th>
+                <th className="px-4 py-3 font-medium">PRICE</th>
+                <th className="px-4 py-3 font-medium">DURATION</th>
+                <th className="px-4 py-3 font-medium">TYPE</th>
+                <th className="px-4 py-3 font-medium">STATUS</th>
+                <th className="px-4 py-3 font-medium text-right">ACTIONS</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800/50">
@@ -182,7 +182,7 @@ export default function CataloguePage() {
                         onClick={() => handleToggleStatus(plan)}
                         title={plan.status === 'ACTIVE' ? 'Archive' : 'Restore'}
                       >
-                        {plan.status === 'ACTIVE' ? <Archive size={14} className="text-amber-500" /> : <Check size={14} className="text-green-500" />}
+                        {plan.status === 'ACTIVE' ? <Archive size={14} className="text-green-500" /> : <Check size={14} className="text-green-500" />}
                       </Button>
                     </div>
                   </td>

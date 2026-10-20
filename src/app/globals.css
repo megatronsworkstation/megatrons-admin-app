@@ -1,23 +1,24 @@
 @import 'tailwindcss';
 
 :root {
-  --background: #0f1117;
-  --foreground: #e2e8f0;
-  --card: #1a1f2e;
-  --card-foreground: #e2e8f0;
-  --border: #2d3748;
-  --input: #2d3748;
-  --primary: #f97316;
-  --primary-foreground: #ffffff;
-  --secondary: #1e293b;
-  --secondary-foreground: #94a3b8;
-  --muted: #1e293b;
-  --muted-foreground: #64748b;
-  --accent: #f97316;
-  --accent-foreground: #ffffff;
+  color-scheme: light;
+  --background: #e2e8f0;
+  --foreground: #0f172a;
+  --card: #f8fafc;
+  --card-foreground: #0f172a;
+  --border: #cbd5e1;
+  --input: #ffffff;
+  --primary: #93e370;
+  --primary-foreground: #0f172a;
+  --secondary: #e2e8f0;
+  --secondary-foreground: #334155;
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
+  --accent: #93e370;
+  --accent-foreground: #0f172a;
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
-  --ring: #f97316;
+  --ring: #93e370;
   --radius: 0.5rem;
   --sidebar-width: 220px;
   --sidebar-collapsed-width: 64px;
@@ -35,6 +36,112 @@ body {
   overflow: hidden;
 }
 
+[class*="bg-[#0f1117]"] {
+  background-color: var(--background);
+}
+
+[class*="bg-[#1a1f2e]"],
+[class*="bg-[#1e2433]"],
+[class*="bg-[#141824]"],
+[class*="bg-[#101726]"],
+[class*="bg-[#111827]"] {
+  background-color: var(--card);
+}
+
+[class~="bg-slate-800"],
+[class*="bg-slate-800/"],
+[class~="bg-zinc-800"],
+[class*="bg-zinc-800/"] {
+  background-color: #f1f5f9;
+}
+
+[class~="bg-slate-700"],
+[class*="bg-slate-700/"],
+[class~="bg-zinc-700"],
+[class*="bg-zinc-700/"] {
+  background-color: #e2e8f0;
+}
+
+[class*="bg-green-950/"] {
+  background-color: rgb(147 227 112 / 12%);
+}
+
+[class*="bg-blue-950/"] {
+  background-color: rgb(96 165 250 / 12%);
+}
+
+[class~="bg-black/70"] {
+  background-color: rgb(15 23 42 / 45%);
+}
+
+[class~="text-slate-100"],
+[class~="text-slate-200"],
+[class~="text-slate-300"],
+[class~="text-zinc-200"],
+[class~="text-zinc-300"] {
+  color: #1e293b;
+}
+
+[class~="text-slate-400"],
+[class~="text-slate-500"],
+[class~="text-zinc-400"],
+[class~="text-zinc-500"] {
+  color: #475569;
+}
+
+[class~="text-green-300"],
+[class~="text-green-400"],
+[class~="text-green-500"],
+[class*="hover:text-green-300"]:hover,
+[class*="hover:text-green-400"]:hover {
+  color: #3f7d20;
+}
+
+[class~="text-blue-400"] {
+  color: #1d4ed8;
+}
+
+[class~="text-purple-400"] {
+  color: #7e22ce;
+}
+
+[class~="text-amber-400"] {
+  color: #a16207;
+}
+
+[class~="text-red-400"],
+[class*="hover:text-red-400"]:hover {
+  color: #b91c1c;
+}
+
+[class*="hover:bg-slate-800"]:hover,
+[class*="hover:bg-zinc-800"]:hover {
+  background-color: #e2e8f0;
+}
+
+[class*="hover:text-slate-200"]:hover,
+[class*="hover:text-zinc-200"]:hover,
+[class*="hover:text-white"]:hover {
+  color: #002b1a;
+}
+
+.app-taskbar,
+.app-taskbar a,
+.app-taskbar button,
+.app-taskbar [class*="text-"] {
+  color: #ffffff;
+}
+
+.app-taskbar [class*="hover:bg-slate-800"]:hover {
+  background-color: rgb(255 255 255 / 12%);
+}
+
+input,
+select,
+textarea {
+  color-scheme: light;
+}
+
 /* Scrollbar styling */
 ::-webkit-scrollbar {
   width: 6px;
@@ -44,11 +151,11 @@ body {
   background: var(--background);
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
+  background: #94a3b8;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--muted-foreground);
+  background: #64748b;
 }
 
 /* Pulse animation for expiring timers */
