@@ -12,6 +12,8 @@ import { Input } from '@/components/ui/input';
 import { ReceiptApprovalModal } from '@/components/payments/ReceiptApprovalModal';
 import { formatKoboToNaira, cn } from '@/lib/utils';
 import { fetchApi } from '@/lib/api';
+import { useAdminEventListener } from '@/context/AdminRealtimeContext';
+
 
 const STATUS_BADGE: Record<string, React.ReactNode> = {
   PENDING_VERIFICATION: <Badge variant="warning">Pending Review</Badge>,
@@ -161,21 +163,51 @@ export default function PaymentsPage() {
   const [date1, setDate1] = useState<string>('');
   const [date2, setDate2] = useState<string>('');
 
-  const loadPurchases = async () => {
+  const loadPurchases = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const res = await fetchApi<{ items: any[] }>('/admin/purchases');
       setPayments(res.items);
     } catch (err) {
       console.error(err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadPurchases();
   }, []);
+
+  // When a customer submits a receipt or checks out, update staff table in real-time
+  useAdminEventListener('PURCHASE_SUBMITTED', () => {
+    loadPurchases(true);
+  });
+
+  useAdminEventListener('RECEIPT_REPLACED', () => {
+    loadPurchases(true);
+  });
+
+  useAdminEventListener('PURCHASE_VERIFIED', (event) => {
+    setPayments((prev) =>
+      prev.map((p) =>
+        p.id === event.purchaseId || p.paymentReference === event.paymentReference
+          ? { ...p, status: 'VERIFIED' }
+          : p,
+      ),
+    );
+  });
+
+  useAdminEventListener('PURCHASE_REJECTED', (event) => {
+    setPayments((prev) =>
+      prev.map((p) =>
+        p.id === event.purchaseId || p.paymentReference === event.paymentReference
+          ? { ...p, status: 'REJECTED' }
+          : p,
+      ),
+    );
+  });
+
 
   const applyPreset = (type: string) => {
     setPreset(type);
@@ -315,10 +347,11 @@ export default function PaymentsPage() {
         <Button 
           variant="outline" 
           size="sm" 
-          onClick={loadPurchases} 
+          onClick={() => loadPurchases(false)} 
           disabled={loading}
           className="gap-2 border-slate-700/60 bg-[#1a1f2e] text-slate-300 hover:text-white"
         >
+
           <RefreshCw size={14} className={cn(loading && "animate-spin")} /> Refresh
         </Button>
       </div>
