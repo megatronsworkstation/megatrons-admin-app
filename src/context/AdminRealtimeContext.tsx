@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { useStaffAuth } from '@/context/StaffAuthContext';
-import { supabase } from '@/lib/supabase';
+import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 
 type EventCallback = (event: any) => void;
 
@@ -34,7 +34,7 @@ export function AdminRealtimeProvider({ children }: { children: React.ReactNode 
   }, []);
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!isAuthenticated || !isSupabaseConfigured) {
       setIsConnected(false);
       return;
     }
