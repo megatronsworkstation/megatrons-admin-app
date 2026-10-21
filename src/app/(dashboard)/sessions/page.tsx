@@ -22,7 +22,7 @@ function CustomSelect({ value, onChange, options, placeholder, className }: any)
     <div className={cn("relative", className)}>
       <div 
         onClick={() => setOpen(!open)}
-        className="flex items-center justify-between w-full h-11 px-4 bg-[#1a1f2e] border border-slate-700/60 rounded-md cursor-pointer hover:border-slate-500 transition-colors shadow-sm whitespace-nowrap"
+        className="flex items-center justify-between w-full h-11 px-4 bg-white border border-slate-700/60 rounded-md cursor-pointer hover:border-slate-500 transition-colors shadow-sm whitespace-nowrap"
       >
         <span className={value ? 'text-slate-200' : 'text-slate-500 font-medium'}>
           {selectedLabel}
@@ -32,18 +32,18 @@ function CustomSelect({ value, onChange, options, placeholder, className }: any)
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute top-full right-0 lg:left-0 mt-1 w-[200px] bg-[#1e2433] border border-slate-700/60 rounded-md shadow-xl z-50 overflow-hidden py-1">
+          <div className="absolute top-full right-0 lg:left-0 mt-1 w-[200px] bg-white border border-slate-700/60 rounded-md shadow-xl z-50 overflow-hidden py-1">
             {options.map((o: any) => (
               <div
                 key={o.value}
                 onClick={() => { onChange(o.value); setOpen(false); }}
                 className={cn(
                   "flex items-center justify-between px-4 py-2.5 text-sm cursor-pointer transition-colors",
-                  o.value === value ? "bg-orange-500/10 text-orange-400 font-medium" : "text-slate-300 hover:bg-slate-800"
+                  o.value === value ? "bg-[#1A2E22]/10 text-[#1A2E22] font-medium" : "text-slate-300 hover:bg-slate-800"
                 )}
               >
                 {o.label}
-                {o.value === value && <Check size={14} className="text-orange-400" />}
+                {o.value === value && <Check size={14} className="text-[#1A2E22]" />}
               </div>
             ))}
           </div>
@@ -74,11 +74,11 @@ function DatePickerPill({ date, onChange, placeholder }: any) {
       <div 
         onClick={() => setOpen(!open)}
         className={cn(
-          "flex items-center gap-2.5 h-11 px-4 bg-[#1a1f2e] border border-slate-700/60 rounded-md cursor-pointer hover:border-slate-500 transition-colors shadow-sm whitespace-nowrap",
-          open && "border-orange-500/50 ring-1 ring-orange-500/50"
+          "flex items-center gap-2.5 h-11 px-4 bg-white border border-slate-700/60 rounded-md cursor-pointer hover:border-slate-500 transition-colors shadow-sm whitespace-nowrap",
+          open && "border-[#1A2E22]/50 ring-1 ring-[#1A2E22]/50"
         )}
       >
-        <Calendar size={15} className={open ? "text-orange-400" : "text-slate-500"} />
+        <Calendar size={15} className={open ? "text-[#1A2E22]" : "text-slate-500"} />
         <span className={date ? 'text-slate-200' : 'text-slate-500 font-medium'}>
           {date ? format(parseISO(date), 'MMM dd, yyyy') : placeholder}
         </span>
@@ -88,7 +88,7 @@ function DatePickerPill({ date, onChange, placeholder }: any) {
         <>
           <div className="fixed inset-0 z-40" onClick={(e) => { e.stopPropagation(); setOpen(false); }} />
           <div 
-            className="absolute top-full right-0 mt-2 p-4 bg-[#1e2433] border border-slate-700 shadow-2xl rounded-xl z-50 w-[280px]"
+            className="absolute top-full right-0 mt-2 p-4 bg-white border border-slate-700 shadow-2xl rounded-xl z-50 w-[280px]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-between items-center mb-4">
@@ -123,9 +123,9 @@ function DatePickerPill({ date, onChange, placeholder }: any) {
                     onClick={() => { onChange(format(d, 'yyyy-MM-dd')); setOpen(false); }}
                     className={cn(
                       "w-8 h-8 rounded-md text-sm flex items-center justify-center transition-all",
-                      isSelected ? "bg-orange-500 text-white font-bold shadow-md shadow-orange-500/20" : 
+                      isSelected ? "bg-[#1A2E22] text-white font-bold shadow-md shadow-[#1A2E22]/20" :
                       isCurrentMonth ? "text-slate-200 hover:bg-slate-700" : "text-slate-600 hover:bg-slate-800",
-                      !isSelected && isToday && "border border-orange-500/50 text-orange-400"
+                      !isSelected && isToday && "border border-[#1A2E22]/50 text-[#1A2E22]"
                     )}
                   >
                     {format(d, 'd')}
@@ -246,7 +246,7 @@ export default function SessionsPage() {
     <>
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-xl font-bold text-slate-100">Session History</h1>
+          <h1 className="text-xl font-bold text-slate-100">SESSION HISTORY</h1>
           <p className="text-sm text-slate-500 mt-0.5">Historical log of all past and current sessions</p>
         </div>
         <Button variant="outline" className="gap-2">
@@ -262,7 +262,7 @@ export default function SessionsPage() {
             placeholder="Search by customer name or phone..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-11 bg-[#1a1f2e] w-full border-slate-700/60 h-11 shadow-sm"
+            className="pl-11 bg-white w-full border-slate-700/60 h-11 shadow-sm"
           />
         </div>
         
@@ -297,9 +297,9 @@ export default function SessionsPage() {
       </div>
 
       {/* Table Container */}
-      <div className="rounded-xl border border-slate-700/60 bg-[#1a1f2e] overflow-auto max-h-[calc(100vh-280px)] relative shadow-md">
+      <div className="rounded-xl border border-slate-700/60 bg-white overflow-auto max-h-[calc(100vh-280px)] relative shadow-md">
         <table className="w-full text-sm relative">
-          <thead className="sticky top-0 z-10 bg-[#1a1f2e] shadow-[inset_0_-1px_0_0_rgba(51,65,85,0.6)]">
+          <thead className="sticky top-0 z-10 bg-white shadow-[inset_0_-1px_0_0_rgba(51,65,85,0.6)]">
             <tr>
               <th className="text-left px-5 py-3 text-xs text-slate-500 font-semibold uppercase tracking-wider">Customer</th>
               <th className="text-left px-5 py-3 text-xs text-slate-500 font-semibold uppercase tracking-wider">Plan</th>
@@ -354,7 +354,7 @@ export default function SessionsPage() {
         </table>
         
         {hasMore && (
-          <div className="p-4 border-t border-slate-700/60 bg-[#1a1f2e]/80 flex justify-center sticky bottom-0 z-10 backdrop-blur-sm">
+          <div className="p-4 border-t border-slate-700/60 bg-white/80 flex justify-center sticky bottom-0 z-10 backdrop-blur-sm">
             <Button 
               variant="secondary" 
               onClick={() => setVisibleCount((prev) => prev + 50)}

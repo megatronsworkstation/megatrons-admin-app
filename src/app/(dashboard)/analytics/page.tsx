@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { BarChart3, TrendingUp, Users, Award, Clock } from 'lucide-react';
+import { BarChart3, TrendingUp, Users, Award, Clock, Crown, Medal } from 'lucide-react';
 import { MOCK_METRICS } from '@/lib/mock-data';
 import { Card, CardHeader, CardTitle, CardBody } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -18,13 +18,13 @@ export default function AnalyticsPage() {
     <>
       {/* Header */}
       <div className="mb-6">
-        <h1 className="text-xl font-bold text-slate-100">Analytics</h1>
+        <h1 className="text-xl font-bold text-slate-100">ANALYTICS</h1>
         <p className="text-sm text-slate-500 mt-0.5">Business intelligence & operational trends</p>
       </div>
 
       {/* KPI row */}
       <div className="grid grid-cols-4 gap-4 mb-6">
-        <div className="rounded-xl border border-slate-700/60 bg-[#1a1f2e] p-4">
+        <div className="rounded-xl border border-slate-700/60 bg-white p-4">
           <div className="flex items-center gap-2 mb-2">
             <Users size={16} className="text-green-400" />
             <span className="text-xs text-slate-500">Live Occupancy</span>
@@ -32,7 +32,7 @@ export default function AnalyticsPage() {
           <p className="text-3xl font-bold text-slate-100">{MOCK_METRICS.currentOccupancyCount}</p>
           <p className="text-xs text-slate-500 mt-1">{MOCK_METRICS.totalCheckInsToday} total today</p>
         </div>
-        <div className="rounded-xl border border-slate-700/60 bg-[#1a1f2e] p-4">
+        <div className="rounded-xl border border-slate-700/60 bg-white p-4">
           <div className="flex items-center gap-2 mb-2">
             <Clock size={16} className="text-blue-400" />
             <span className="text-xs text-slate-500">Avg Stay</span>
@@ -40,17 +40,17 @@ export default function AnalyticsPage() {
           <p className="text-3xl font-bold text-slate-100">{Math.floor(avgStayMinutes / 60)}h {avgStayMinutes % 60}m</p>
           <p className="text-xs text-slate-500 mt-1">per customer</p>
         </div>
-        <div className="rounded-xl border border-slate-700/60 bg-[#1a1f2e] p-4">
+        <div className="rounded-xl border border-slate-700/60 bg-white p-4">
           <div className="flex items-center gap-2 mb-2">
-            <TrendingUp size={16} className="text-orange-400" />
+            <TrendingUp size={16} className="text-[#1A2E22]" />
             <span className="text-xs text-slate-500">Weekly Revenue</span>
           </div>
-          <p className="text-2xl font-bold text-orange-400">
+          <p className="text-2xl font-bold text-[#1A2E22]">
             {formatKoboToNaira(weeklyRevenue.reduce((s, d) => s + d.revenueKobo, 0))}
           </p>
           <p className="text-xs text-slate-500 mt-1">this week</p>
         </div>
-        <div className="rounded-xl border border-slate-700/60 bg-[#1a1f2e] p-4">
+        <div className="rounded-xl border border-slate-700/60 bg-white p-4">
           <div className="flex items-center gap-2 mb-2">
             <BarChart3 size={16} className="text-purple-400" />
             <span className="text-xs text-slate-500">Pending Payments</span>
@@ -71,7 +71,7 @@ export default function AnalyticsPage() {
               {peakHours.map((h) => (
                 <div key={h.hour} className="flex-1 flex flex-col items-center gap-1">
                   <div
-                    className="w-full rounded-t-sm bg-orange-500/70 hover:bg-orange-500 transition-colors"
+                    className="w-full rounded-t-sm bg-[#1A2E22]/70 hover:bg-[#1A2E22] transition-colors"
                     style={{ height: `${(h.checkins / maxPeakCount) * 100}%` }}
                     title={`${h.checkins} check-ins`}
                   />
@@ -122,7 +122,7 @@ export default function AnalyticsPage() {
                 </div>
                 <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-orange-500 rounded-full transition-all"
+                    className="h-full bg-[#1A2E22] rounded-full transition-all"
                     style={{ width: `${(plan.count / maxPlanCount) * 100}%` }}
                   />
                 </div>
@@ -144,25 +144,25 @@ export default function AnalyticsPage() {
                   className="flex items-center justify-between py-2 border-b border-slate-800/60 last:border-0"
                 >
                   <div className="flex items-center gap-3">
-                    <span
-                      className={`text-sm font-bold ${
-                        i === 0
-                          ? 'text-amber-400'
-                          : i === 1
-                          ? 'text-slate-400'
-                          : i === 2
-                          ? 'text-orange-600'
-                          : 'text-slate-600'
-                      }`}
-                    >
-                      #{i + 1}
-                    </span>
+                    {i === 0 ? (
+                      <Crown size={16} aria-label="Rank 1" className="text-[#D4AF37]" />
+                    ) : i === 1 ? (
+                      <Medal size={16} aria-label="Rank 2" className="text-[#cbd5e1]" />
+                    ) : i === 2 ? (
+                      <Medal size={16} aria-label="Rank 3" className="text-[#D97706]" />
+                    ) : (
+                      <span
+                        className="text-sm font-bold text-slate-600"
+                      >
+                        #{i + 1}
+                      </span>
+                    )}
                     <div>
                       <p className="text-sm font-medium text-slate-200">{customer.name}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-orange-400">
+                    <span className="text-sm font-bold text-[#1A2E22]">
                       {formatKoboToNaira(customer.totalSpentKobo)}
                     </span>
                     {i === 0 && <Badge variant="warning">Top Spender</Badge>}

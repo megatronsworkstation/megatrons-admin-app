@@ -87,7 +87,7 @@ export function QuickSearchDialog() {
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-20">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={handleClose} />
-      <div className="relative z-10 w-full max-w-lg bg-[#1a1f2e] border border-slate-700 rounded-xl shadow-2xl overflow-hidden">
+      <div className="relative z-10 w-full max-w-lg bg-white border border-slate-700 rounded-xl shadow-2xl overflow-hidden">
         {/* Search input */}
         <div className="flex items-center gap-3 px-4 py-3.5 border-b border-slate-700">
           <Search size={16} className="text-slate-400 flex-shrink-0" />
@@ -98,7 +98,7 @@ export function QuickSearchDialog() {
             placeholder="Search by name, phone, or email..."
             className="flex-1 bg-transparent text-slate-100 placeholder:text-slate-500 text-sm focus:outline-none"
           />
-          {searching && <Loader2 size={14} className="text-orange-400 animate-spin" />}
+          {searching && <Loader2 size={14} className="text-[#1A2E22] animate-spin" />}
           {query && !searching && (
             <button onClick={() => setQuery('')} className="text-slate-500 hover:text-slate-200">
               <X size={14} />
@@ -178,7 +178,7 @@ export function QuickSearchDialog() {
         </div>
 
         {/* Footer hint */}
-        <div className="px-4 py-2.5 border-t border-slate-800 bg-slate-900/50 flex items-center gap-4 text-xs text-slate-500">
+        <div className="px-4 py-2.5 border-t border-slate-800 bg-slate-50 flex items-center gap-4 text-xs text-slate-500">
           <span><kbd className="font-mono">ESC</kbd> Close</span>
           <span><kbd className="font-mono">Ctrl+K</kbd> Toggle</span>
         </div>

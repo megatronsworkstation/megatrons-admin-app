@@ -6,11 +6,15 @@ import { AdminRealtimeProvider } from '@/context/AdminRealtimeContext';
 export const metadata: Metadata = {
   title: 'Megatron Staff Console',
   description: 'Internal Admin Dashboard — Megatron Workstation',
+  icons: {
+    icon: '/logo.png',
+    shortcut: '/logo.png',
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en">
       <body className="antialiased">
         <StaffAuthProvider>
           <AdminRealtimeProvider>{children}</AdminRealtimeProvider>
@@ -19,4 +23,3 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     </html>
   );
 }
-

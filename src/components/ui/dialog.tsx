@@ -27,7 +27,7 @@ export function Dialog({ open, onClose, children, className }: DialogProps) {
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
       <div
         className={cn(
-          'relative z-10 bg-[#1a1f2e] border border-slate-700 rounded-xl shadow-2xl max-h-[90vh] overflow-y-auto',
+          'relative z-10 bg-white border border-slate-700 rounded-xl shadow-2xl max-h-[90vh] overflow-y-auto',
           className
         )}
       >

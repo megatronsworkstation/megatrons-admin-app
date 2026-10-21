@@ -32,7 +32,7 @@ function CustomSelect({ value, onChange, options, placeholder, className }: any)
     <div className={cn("relative", className)}>
       <div 
         onClick={() => setOpen(!open)}
-        className="flex items-center justify-between w-full h-11 px-4 bg-[#1a1f2e] border border-slate-700/60 rounded-md cursor-pointer hover:border-slate-500 transition-colors shadow-sm whitespace-nowrap"
+        className="flex items-center justify-between w-full h-11 px-4 bg-white border border-slate-700/60 rounded-md cursor-pointer hover:border-slate-500 transition-colors shadow-sm whitespace-nowrap"
       >
         <span className={value ? 'text-slate-200' : 'text-slate-500 font-medium'}>
           {selectedLabel}
@@ -42,18 +42,18 @@ function CustomSelect({ value, onChange, options, placeholder, className }: any)
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute top-full right-0 lg:left-0 mt-1 w-[220px] bg-[#1e2433] border border-slate-700/60 rounded-md shadow-xl z-50 overflow-hidden py-1">
+          <div className="absolute top-full right-0 lg:left-0 mt-1 w-[220px] bg-white border border-slate-700/60 rounded-md shadow-xl z-50 overflow-hidden py-1">
             {options.map((o: any) => (
               <div
                 key={o.value}
                 onClick={() => { onChange(o.value); setOpen(false); }}
                 className={cn(
                   "flex items-center justify-between px-4 py-2.5 text-sm cursor-pointer transition-colors",
-                  o.value === value ? "bg-orange-500/10 text-orange-400 font-medium" : "text-slate-300 hover:bg-slate-800"
+                  o.value === value ? "bg-[#1A2E22]/10 text-[#1A2E22] font-medium" : "text-slate-300 hover:bg-slate-800"
                 )}
               >
                 {o.label}
-                {o.value === value && <Check size={14} className="text-orange-400" />}
+                {o.value === value && <Check size={14} className="text-[#1A2E22]" />}
               </div>
             ))}
           </div>
@@ -83,11 +83,11 @@ function DatePickerPill({ date, onChange, placeholder }: any) {
       <div 
         onClick={() => setOpen(!open)}
         className={cn(
-          "flex items-center gap-2.5 h-11 px-4 bg-[#1a1f2e] border border-slate-700/60 rounded-md cursor-pointer hover:border-slate-500 transition-colors shadow-sm whitespace-nowrap",
-          open && "border-orange-500/50 ring-1 ring-orange-500/50"
+          "flex items-center gap-2.5 h-11 px-4 bg-white border border-slate-700/60 rounded-md cursor-pointer hover:border-slate-500 transition-colors shadow-sm whitespace-nowrap",
+          open && "border-[#1A2E22]/50 ring-1 ring-[#1A2E22]/50"
         )}
       >
-        <Calendar size={15} className={open ? "text-orange-400" : "text-slate-500"} />
+        <Calendar size={15} className={open ? "text-[#1A2E22]" : "text-slate-500"} />
         <span className={date ? 'text-slate-200' : 'text-slate-500 font-medium'}>
           {date ? format(parseISO(date), 'MMM dd, yyyy') : placeholder}
         </span>
@@ -97,7 +97,7 @@ function DatePickerPill({ date, onChange, placeholder }: any) {
         <>
           <div className="fixed inset-0 z-40" onClick={(e) => { e.stopPropagation(); setOpen(false); }} />
           <div 
-            className="absolute top-full right-0 mt-2 p-4 bg-[#1e2433] border border-slate-700 shadow-2xl rounded-xl z-50 w-[280px]"
+            className="absolute top-full right-0 mt-2 p-4 bg-white border border-slate-700 shadow-2xl rounded-xl z-50 w-[280px]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-between items-center mb-4">
@@ -132,9 +132,9 @@ function DatePickerPill({ date, onChange, placeholder }: any) {
                     onClick={() => { onChange(format(d, 'yyyy-MM-dd')); setOpen(false); }}
                     className={cn(
                       "w-8 h-8 rounded-md text-sm flex items-center justify-center transition-all",
-                      isSelected ? "bg-orange-500 text-white font-bold shadow-md shadow-orange-500/20" : 
+                      isSelected ? "bg-[#1A2E22] text-white font-bold shadow-md shadow-[#1A2E22]/20" :
                       isCurrentMonth ? "text-slate-200 hover:bg-slate-700" : "text-slate-600 hover:bg-slate-800",
-                      !isSelected && isToday && "border border-orange-500/50 text-orange-400"
+                      !isSelected && isToday && "border border-[#1A2E22]/50 text-[#1A2E22]"
                     )}
                   >
                     {format(d, 'd')}
@@ -341,7 +341,7 @@ export default function PaymentsPage() {
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-xl font-bold text-slate-100">Payments</h1>
+          <h1 className="text-xl font-bold text-slate-100">PAYMENTS</h1>
           <p className="text-sm text-slate-500 mt-0.5">Search and verify customer payments and transfers</p>
         </div>
         <Button 
@@ -349,7 +349,7 @@ export default function PaymentsPage() {
           size="sm" 
           onClick={() => loadPurchases(false)} 
           disabled={loading}
-          className="gap-2 border-slate-700/60 bg-[#1a1f2e] text-slate-300 hover:text-white"
+          className="gap-2 border-slate-700/60 bg-white text-slate-300 hover:text-[#1A2E22]"
         >
 
           <RefreshCw size={14} className={cn(loading && "animate-spin")} /> Refresh
@@ -364,7 +364,7 @@ export default function PaymentsPage() {
             placeholder="Search by customer name, email, or transfer ref..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-11 bg-[#1a1f2e] w-full border-slate-700/60 h-11 shadow-sm text-slate-200 placeholder:text-slate-500"
+            className="pl-11 bg-white w-full border-slate-700/60 h-11 shadow-sm text-slate-200 placeholder:text-slate-500"
           />
         </div>
         
@@ -431,9 +431,9 @@ export default function PaymentsPage() {
       </div>
 
       {/* Table Container */}
-      <div className="rounded-xl border border-slate-700/60 bg-[#1a1f2e] overflow-auto shadow-md">
+      <div className="rounded-xl border border-slate-700/60 bg-white overflow-auto shadow-md">
         <table className="w-full text-sm">
-          <thead className="bg-[#1a1f2e] border-b border-slate-700/60 sticky top-0 z-10">
+          <thead className="bg-white border-b border-slate-700/60 sticky top-0 z-10">
             <tr>
               <th className="text-left px-5 py-3.5 text-xs text-slate-500 font-semibold uppercase tracking-wider">Date</th>
               <th className="text-left px-5 py-3.5 text-xs text-slate-500 font-semibold uppercase tracking-wider">Customer</th>
@@ -449,7 +449,7 @@ export default function PaymentsPage() {
               <tr>
                 <td colSpan={7} className="px-5 py-16 text-center text-slate-500">
                   <div className="flex flex-col items-center justify-center gap-2">
-                    <RefreshCw size={20} className="animate-spin text-orange-400" />
+                    <RefreshCw size={20} className="animate-spin text-[#1A2E22]" />
                     <p className="text-sm">Loading payments...</p>
                   </div>
                 </td>
@@ -483,7 +483,7 @@ export default function PaymentsPage() {
                   <Button 
                     size="sm" 
                     variant="ghost" 
-                    className="h-8 gap-1.5 text-slate-300 hover:text-white hover:bg-slate-800" 
+                    className="h-8 gap-1.5 text-slate-300 hover:text-[#1A2E22] hover:bg-slate-100"
                     onClick={() => setSelectedPayment(payment)}
                   >
                     <Eye size={14} /> Review

@@ -92,7 +92,7 @@ export default function CataloguePage() {
     <>
       <div className="mb-8 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-white mb-2">Catalogue</h1>
+          <h1 className="text-2xl font-bold text-[#1A2E22] mb-2">CATALOGUE</h1>
           <p className="text-zinc-400">Manage your subscription plans, add-ons, and pricing tiers.</p>
         </div>
         {activeTab === 'PLANS' && (
@@ -110,7 +110,7 @@ export default function CataloguePage() {
         <button
           onClick={() => setActiveTab('PLANS')}
           className={`px-4 py-2 text-sm font-medium rounded-full transition-colors ${
-            activeTab === 'PLANS' ? 'bg-zinc-100 text-zinc-900' : 'bg-zinc-800/50 text-zinc-400 hover:text-zinc-200'
+            activeTab === 'PLANS' ? 'bg-[#1A2E22] text-white' : 'bg-zinc-800/50 text-zinc-400 hover:text-zinc-200'
           }`}
         >
           Plans
@@ -118,14 +118,14 @@ export default function CataloguePage() {
         <button
           onClick={() => setActiveTab('TYPES')}
           className={`px-4 py-2 text-sm font-medium rounded-full transition-colors ${
-            activeTab === 'TYPES' ? 'bg-zinc-100 text-zinc-900' : 'bg-zinc-800/50 text-zinc-400 hover:text-zinc-200'
+            activeTab === 'TYPES' ? 'bg-[#1A2E22] text-white' : 'bg-zinc-800/50 text-zinc-400 hover:text-zinc-200'
           }`}
         >
           Types
         </button>
       </div>
 
-      <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl overflow-hidden">
+      <div className="bg-white border border-zinc-800 rounded-xl overflow-hidden">
         {activeTab === 'PLANS' ? (
           <table className="w-full text-sm text-left">
             <thead className="text-xs text-zinc-400 bg-zinc-800/50 border-b border-zinc-800">

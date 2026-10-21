@@ -60,7 +60,7 @@ export function ReceiptApprovalModal({ payment, onClose, onApprove, onReject }: 
         <div className="flex items-center justify-between pr-8">
           <div>
             <DialogTitle>Payment Verification</DialogTitle>
-            <p className="text-xs text-slate-500 mt-0.5">Reference: <span className="font-mono text-orange-400 font-semibold">{ref}</span></p>
+            <p className="text-xs text-slate-500 mt-0.5">Reference: <span className="font-mono text-[#1A2E22] font-semibold">{ref}</span></p>
           </div>
           <Badge variant="warning">Pending Review</Badge>
         </div>
@@ -80,7 +80,7 @@ export function ReceiptApprovalModal({ payment, onClose, onApprove, onReject }: 
           <div className="grid grid-cols-2 gap-3">
             <div className="p-3 rounded-lg bg-slate-800/40 border border-slate-700/60">
               <p className="text-xs text-slate-500">Amount Due</p>
-              <p className="text-lg font-bold text-orange-400 mt-0.5">
+              <p className="text-lg font-bold text-[#1A2E22] mt-0.5">
                 {formatKoboToNaira(amount)}
               </p>
             </div>
@@ -116,7 +116,7 @@ export function ReceiptApprovalModal({ payment, onClose, onApprove, onReject }: 
               <p className="text-xs text-slate-500">Narration / Reference</p>
               <button
                 onClick={handleCopyRef}
-                className="text-xs text-orange-400 hover:text-orange-300 flex items-center gap-1"
+                className="text-xs text-[#1A2E22] hover:text-[#1A2E22]/80 flex items-center gap-1"
                 title="Copy reference"
               >
                 <Copy size={11} /> {copied ? 'Copied' : 'Copy'}
@@ -134,7 +134,7 @@ export function ReceiptApprovalModal({ payment, onClose, onApprove, onReject }: 
                 onClick={() => setViewMode('slip')}
                 className={cn(
                   'px-2.5 py-1 text-xs rounded-md transition-colors flex items-center gap-1.5 font-medium',
-                  viewMode === 'slip' ? 'bg-orange-500 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'
+                  viewMode === 'slip' ? 'bg-[#1A2E22] text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'
                 )}
               >
                 <FileText size={12} /> Digital Slip
@@ -143,7 +143,7 @@ export function ReceiptApprovalModal({ payment, onClose, onApprove, onReject }: 
                 onClick={() => setViewMode('image')}
                 className={cn(
                   'px-2.5 py-1 text-xs rounded-md transition-colors flex items-center gap-1.5 font-medium',
-                  viewMode === 'image' ? 'bg-orange-500 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'
+                  viewMode === 'image' ? 'bg-[#1A2E22] text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'
                 )}
               >
                 <ImageIcon size={12} /> Image Preview
@@ -161,12 +161,12 @@ export function ReceiptApprovalModal({ payment, onClose, onApprove, onReject }: 
           {/* Mode 1: Digital Banking Transfer Slip */}
           {viewMode === 'slip' ? (
             <div className={cn(
-              'rounded-xl border border-slate-700/80 bg-[#141824] p-4 text-xs transition-all overflow-auto shadow-inner',
+              'rounded-xl border border-slate-700/80 bg-slate-50 p-4 text-xs transition-all overflow-auto shadow-inner',
               zoomed ? 'min-h-[380px]' : 'h-72'
             )}>
               <div className="flex items-center justify-between pb-3 border-b border-slate-800">
                 <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 rounded bg-orange-500/20 text-orange-400 flex items-center justify-center font-bold">
+                  <div className="w-6 h-6 rounded bg-[#1A2E22]/10 text-[#1A2E22] flex items-center justify-center font-bold">
                     <Building2 size={13} />
                   </div>
                   <div>
@@ -199,7 +199,7 @@ export function ReceiptApprovalModal({ payment, onClose, onApprove, onReject }: 
                 </div>
                 <div className="flex justify-between py-1">
                   <span className="text-slate-500">Narration / Reference:</span>
-                  <span className="font-mono text-orange-400 text-right font-medium">{ref}</span>
+                  <span className="font-mono text-[#1A2E22] text-right font-medium">{ref}</span>
                 </div>
                 <div className="flex justify-between py-1">
                   <span className="text-slate-500">Payment Channel:</span>
@@ -215,7 +215,7 @@ export function ReceiptApprovalModal({ payment, onClose, onApprove, onReject }: 
           ) : (
             /* Mode 2: Placeholder Receipt Image */
             <div className={cn(
-              'rounded-xl overflow-hidden border border-slate-700 bg-slate-900 transition-all flex flex-col',
+              'rounded-xl overflow-hidden border border-slate-700 bg-slate-50 transition-all flex flex-col',
               zoomed ? 'h-[380px]' : 'h-72'
             )}>
               <img

@@ -88,7 +88,7 @@ export function TypeModal({
                   <button
                     type="button"
                     onClick={() => removeTag(tag)}
-                    className="text-zinc-400 hover:text-white transition-colors"
+                    className="text-zinc-400 hover:text-zinc-700 transition-colors"
                   >
                     <X size={14} />
                   </button>

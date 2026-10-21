@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, Suspense } from 'react';
+import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Zap, ShieldAlert } from 'lucide-react';
 import { useStaffAuth } from '@/context/StaffAuthContext';
@@ -54,13 +55,13 @@ function LoginContent() {
   };
 
   return (
-    <div className="w-full max-w-sm">
+    <div className="w-full max-w-sm rounded-2xl border border-[#52D06D] bg-white p-8 shadow-sm">
       {/* Logo */}
       <div className="flex flex-col items-center mb-8">
-        <div className="w-14 h-14 rounded-2xl bg-orange-500 flex items-center justify-center shadow-lg shadow-orange-500/30 mb-4">
-          <Zap size={28} className="text-white" />
+        <div className="mb-4 flex h-[120px] w-[120px] items-center justify-center">
+          <Image src="/logo.png" alt="Megatrons logo" width={120} height={120} priority className="object-contain" />
         </div>
-        <h1 className="text-2xl font-bold text-white">Megatron Console</h1>
+        <h1 className="text-2xl font-bold text-[#1A2E22]">Megatron Console</h1>
         <p className="text-slate-400 text-sm mt-1">Authorized Staff & Admin Access</p>
       </div>
 
@@ -75,7 +76,7 @@ function LoginContent() {
       <Button
         type="button"
         onClick={handleGoogleSignIn}
-        className="w-full bg-white hover:bg-slate-100 text-slate-900 font-medium h-12 flex items-center justify-center gap-2.5 text-sm shadow-md transition-all"
+        className="w-full bg-white hover:bg-slate-100 text-[#1A2E22] font-medium h-12 flex items-center justify-center gap-2.5 text-sm shadow-md transition-all"
         disabled={loading}
       >
         <svg className="w-4 h-4" viewBox="0 0 24 24">
@@ -112,7 +113,7 @@ function LoginContent() {
 
 export default function LoginPage() {
   return (
-    <div className="min-h-screen bg-[#0f1117] flex items-center justify-center p-4">
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <Suspense fallback={<div className="text-slate-400 text-sm">Loading...</div>}>
         <LoginContent />
       </Suspense>

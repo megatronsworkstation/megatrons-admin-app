@@ -124,7 +124,7 @@ export default function DeskPage() {
       {/* Page Header */}
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-100">Front Desk</h1>
+          <h1 className="text-xl font-bold text-slate-100">FRONT DESK</h1>
           <p className="text-sm text-slate-500 mt-0.5">Monitor active sessions and check-in customers</p>
         </div>
         <Button onClick={() => setWalkInOpen(true)}>
@@ -148,14 +148,14 @@ export default function DeskPage() {
             className={cn(
               'px-4 py-1.5 rounded-full text-sm font-medium transition-colors shadow-sm border flex items-center gap-1.5',
               filter === 'active'
-                ? 'bg-orange-500/20 text-orange-400 border-orange-500/30'
+                ? 'bg-[#1A2E22] text-white border-[#1A2E22]'
                 : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
             )}
           >
             <span>Active</span>
             <span className={cn(
               'px-1.5 py-0.2 rounded-full text-xs font-semibold',
-              filter === 'active' ? 'bg-orange-500/30 text-orange-300' : 'bg-slate-700 text-slate-400'
+              filter === 'active' ? 'bg-white/20 text-white' : 'bg-slate-700 text-slate-400'
             )}>
               {activeCount}
             </span>
@@ -165,14 +165,14 @@ export default function DeskPage() {
             className={cn(
               'px-4 py-1.5 rounded-full text-sm font-medium transition-colors shadow-sm border flex items-center gap-1.5',
               filter === 'pending'
-                ? 'bg-orange-500/20 text-orange-400 border-orange-500/30'
+                ? 'bg-amber-500 text-white border-amber-500'
                 : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
             )}
           >
             <span>Pending</span>
             <span className={cn(
               'px-1.5 py-0.2 rounded-full text-xs font-semibold',
-              filter === 'pending' ? 'bg-orange-500/30 text-orange-300' : 'bg-slate-700 text-slate-400'
+              filter === 'pending' ? 'bg-white/20 text-white' : 'bg-slate-700 text-slate-400'
             )}>
               {pendingCount}
             </span>
@@ -186,7 +186,7 @@ export default function DeskPage() {
               placeholder="Search customer, phone or plan..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 h-9 text-xs bg-[#1a1f2e] border-slate-700/60"
+              className="pl-9 h-9 text-xs bg-white border-slate-700/60"
             />
           </div>
           <Button
@@ -197,16 +197,16 @@ export default function DeskPage() {
             disabled={loading}
             title="Refresh sessions"
           >
-            <RefreshCw size={14} className={cn(loading && 'animate-spin text-orange-400')} />
+            <RefreshCw size={14} className={cn(loading && 'animate-spin text-[#1A2E22]')} />
           </Button>
         </div>
       </div>
 
       {/* Table Container */}
-      <div className="rounded-xl border border-slate-700/60 bg-[#1a1f2e] overflow-auto max-h-[calc(100vh-220px)] relative">
+      <div className="rounded-xl border border-slate-700/60 bg-white overflow-auto max-h-[calc(100vh-220px)] relative">
         {/* Table */}
         <table className="w-full text-sm">
-          <thead className="sticky top-0 z-10 bg-[#1a1f2e] shadow-[inset_0_-1px_0_0_rgba(51,65,85,0.6)]">
+          <thead className="sticky top-0 z-10 bg-white shadow-[inset_0_-1px_0_0_rgba(51,65,85,0.6)]">
             <tr>
               <th className="text-left px-5 py-3 text-xs text-slate-500 font-semibold uppercase tracking-wider">Customer</th>
               <th className="text-left px-5 py-3 text-xs text-slate-500 font-semibold uppercase tracking-wider">Plan</th>
@@ -221,7 +221,9 @@ export default function DeskPage() {
                 key={session.sessionId}
                 className={cn(
                   'border-b border-slate-700/40 last:border-0 transition-colors',
-                  session.planType === 'hourly' ? 'bg-orange-950/20 hover:bg-orange-950/30' : 'bg-blue-950/20 hover:bg-blue-950/30'
+                  session.status === 'active'
+                    ? 'bg-green-500/10 hover:bg-green-500/20'
+                    : 'bg-amber-500/10 hover:bg-amber-500/20'
                 )}
               >
                 <td className="px-5 py-4">
@@ -276,14 +278,14 @@ export default function DeskPage() {
         </table>
         
         {loading && sessions.length === 0 && (
-          <div className="flex flex-col items-center justify-center h-48 text-center bg-[#1a1f2e]">
-            <RefreshCw size={26} className="text-orange-400 animate-spin mb-3" />
+          <div className="flex flex-col items-center justify-center h-48 text-center bg-white">
+            <RefreshCw size={26} className="text-[#1A2E22] animate-spin mb-3" />
             <p className="text-slate-400 text-sm">Loading sessions from database...</p>
           </div>
         )}
 
         {!loading && filteredSessions.length === 0 && (
-          <div className="flex flex-col items-center justify-center h-48 text-center bg-[#1a1f2e]">
+          <div className="flex flex-col items-center justify-center h-48 text-center bg-white">
             <Users size={32} className="text-slate-700 mb-3" />
             <p className="text-slate-400 text-sm">
               {searchQuery ? `No ${filter} sessions matching "${searchQuery}"` : `No ${filter} sessions right now`}

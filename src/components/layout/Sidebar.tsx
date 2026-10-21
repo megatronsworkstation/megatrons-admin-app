@@ -1,28 +1,28 @@
 'use client';
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  LayoutDashboard,
+  Laptop,
   CreditCard,
-  ClipboardList,
-  BarChart3,
+  Users,
   ChevronLeft,
   ChevronRight,
   LogOut,
-  Zap,
   Package,
+  ChartNoAxesCombined,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useStaffAuth } from '@/context/StaffAuthContext';
 
 const NAV_ITEMS = [
-  { href: '/desk', label: 'Desk', icon: LayoutDashboard },
+  { href: '/desk', label: 'Desk', icon: Laptop },
   { href: '/payments', label: 'Payments', icon: CreditCard },
-  { href: '/sessions', label: 'Sessions', icon: ClipboardList },
+  { href: '/sessions', label: 'Sessions', icon: Users },
   { href: '/catalogue', label: 'Catalogue', icon: Package },
-  { href: '/analytics', label: 'Analytics', icon: BarChart3 },
+  { href: '/analytics', label: 'Analytics', icon: ChartNoAxesCombined },
 ];
 
 export function Sidebar() {
@@ -33,23 +33,19 @@ export function Sidebar() {
   return (
     <aside
       className={cn(
-        'flex flex-col h-full bg-[#111827] border-r border-slate-800 transition-all duration-300',
+        'flex flex-col h-full bg-[#1A2E22] border-r border-white/15 transition-all duration-300 text-white',
         collapsed ? 'w-16' : 'w-[220px]'
       )}
     >
       {/* Logo & Toggle */}
       <button
         onClick={() => setCollapsed((c) => !c)}
-        className="flex items-center gap-3 px-4 py-5 border-b border-slate-800 w-full hover:bg-slate-800/50 transition-colors group cursor-pointer text-left focus:outline-none"
+        className="flex items-center gap-3 px-4 py-5 border-b border-white/15 w-full hover:bg-white/10 transition-colors group cursor-pointer text-left focus:outline-none"
         title={collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
       >
-        <div className="relative flex-shrink-0 w-8 h-8 rounded-lg bg-orange-500 flex items-center justify-center overflow-hidden">
-          {/* Default Logo */}
-          <div className="absolute inset-0 flex items-center justify-center transition-opacity duration-200 group-hover:opacity-0">
-            <Zap size={16} className="text-white" />
-          </div>
-          {/* Hover Icon */}
-          <div className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100 bg-orange-600">
+        <div className="relative flex-shrink-0 w-8 h-8 flex items-center justify-center overflow-hidden">
+          <Image src="/logo.png" alt="Megatron logo" width={32} height={32} className="object-contain" />
+          <div className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100 bg-[#1A2E22]">
             {collapsed ? (
               <ChevronRight size={18} className="text-white" />
             ) : (
@@ -60,7 +56,7 @@ export function Sidebar() {
         {!collapsed && (
           <div>
             <div className="text-sm font-bold text-white leading-none">Megatron</div>
-            <div className="text-xs text-slate-500 mt-0.5">Staff Console</div>
+            <div className="text-xs text-white/70 mt-0.5">Staff Console</div>
           </div>
         )}
       </button>
@@ -76,8 +72,8 @@ export function Sidebar() {
               className={cn(
                 'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all group',
                 active
-                  ? 'bg-orange-500/20 text-orange-400 font-semibold'
-                  : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                  ? 'bg-white/15 text-white font-semibold'
+                  : 'text-white/75 hover:bg-white/10 hover:text-white'
               )}
               title={collapsed ? label : undefined}
             >
@@ -90,9 +86,9 @@ export function Sidebar() {
 
       {/* Staff info */}
       {!collapsed && staff && (
-        <div className="px-4 py-3 border-t border-slate-800">
-          <div className="text-xs text-slate-500 truncate">{staff.name}</div>
-          <div className="text-xs text-orange-400 capitalize">{staff.role}</div>
+        <div className="px-4 py-3 border-t border-white/15">
+          <div className="text-xs text-white truncate">{staff.name}</div>
+          <div className="text-xs text-white/70 capitalize">{staff.role}</div>
         </div>
       )}
 
@@ -100,7 +96,7 @@ export function Sidebar() {
       <div className="px-2 pb-4 space-y-1">
         <button
           onClick={logout}
-          className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:bg-slate-800 hover:text-red-400 transition-all"
+          className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm text-white/75 hover:bg-white/10 hover:text-white transition-all"
           title={collapsed ? 'Logout' : undefined}
         >
           <LogOut size={18} className="flex-shrink-0" />
