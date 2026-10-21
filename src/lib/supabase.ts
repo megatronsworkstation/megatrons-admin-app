@@ -1,14 +1,26 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+function normalizeSupabaseUrl(url?: string): string {
+  if (!url) return 'https://placeholder-project.supabase.co';
+  // Strip trailing /rest/v1 or /rest/v1/ or any trailing slashes so WebSocket endpoint is correct
+  return url.trim().replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '');
+}
 
-export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
+const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const rawAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-// Use a safe fallback during static build / prerendering if env vars are not yet configured in Vercel
+export const isSupabaseConfigured = Boolean(
+  rawUrl &&
+  rawAnonKey &&
+  !rawUrl.includes('placeholder-project.supabase.co')
+);
+
+const cleanUrl = normalizeSupabaseUrl(rawUrl);
+
+// Safe initialization that normalizes URL and supports static prerendering
 export const supabase: SupabaseClient = createClient(
-  supabaseUrl || 'https://placeholder-project.supabase.co',
-  supabaseAnonKey || 'placeholder-anon-key',
+  cleanUrl,
+  rawAnonKey?.trim() || 'placeholder-anon-key',
   {
     realtime: {
       params: {
