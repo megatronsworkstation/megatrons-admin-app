@@ -1,16 +1,17 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { 
   format, startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, 
   subDays, subWeeks, subMonths, parseISO, eachDayOfInterval, isSameMonth, isSameDay, addMonths 
 } from 'date-fns';
-import { Search, Calendar, ChevronDown, ChevronLeft, ChevronRight, Download, Check } from 'lucide-react';
-import { MOCK_SESSION_LOGS } from '@/lib/mock-data';
+import { Search, Calendar, ChevronDown, ChevronLeft, ChevronRight, Download, Check, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import { fetchApi } from '@/lib/api';
+import { useAdminEventListener } from '@/context/AdminRealtimeContext';
 
 // --- CUSTOM COMPONENTS FOR FULLY STYLED DARK THEME UI ---
 
@@ -57,7 +58,6 @@ function DatePickerPill({ date, onChange, placeholder }: any) {
   const [open, setOpen] = useState(false);
   const [viewDate, setViewDate] = useState(date ? parseISO(date) : new Date());
 
-  // Ensure calendar updates view if external date changes
   useEffect(() => {
     if (date) setViewDate(parseISO(date));
   }, [date]);
@@ -144,37 +144,52 @@ function DatePickerPill({ date, onChange, placeholder }: any) {
 
 export default function SessionsPage() {
   const [mounted, setMounted] = useState(false);
+  const [sessions, setSessions] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   
   const [date1, setDate1] = useState<string>('');
   const [date2, setDate2] = useState<string>('');
-  const [preset, setPreset] = useState<string>('today');
+  const [preset, setPreset] = useState<string>('all-time');
   
   const [visibleCount, setVisibleCount] = useState(50);
 
-  // Generate extended logs safely on the client to avoid hydration mismatch on Dates
-  const extendedLogs = useMemo(() => {
-    return Array.from({ length: 150 }).map((_, i) => {
-      const base = MOCK_SESSION_LOGS[i % MOCK_SESSION_LOGS.length];
-      return {
-        ...base,
-        logId: `${base.logId}_${i}`,
-        // Stagger by roughly 7 hours to span backwards across a month or two
-        checkInTime: new Date(Date.now() - i * 1000 * 60 * 60 * 7).toISOString(),
-      };
-    });
+  const loadSessions = useCallback(async (silent = false) => {
+    try {
+      if (!silent) setLoading(true);
+      const res = await fetchApi<{ items: any[] }>('/admin/sessions');
+      setSessions(res.items || []);
+    } catch (err) {
+      console.error('Failed to load session history:', err);
+    } finally {
+      if (!silent) setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
     setMounted(true);
-    // Initialize default filter to "today" safely on the client
-    setDate1(format(new Date(), 'yyyy-MM-dd'));
-  }, []);
+    loadSessions();
+  }, [loadSessions]);
+
+  // Real-time synchronization when sessions change
+  useAdminEventListener('SESSION_STARTED', () => {
+    loadSessions(true);
+  });
+  useAdminEventListener('CHECK_IN_RECORDED', () => {
+    loadSessions(true);
+  });
+  useAdminEventListener('SESSION_TERMINATED', () => {
+    loadSessions(true);
+  });
 
   const applyPreset = (type: string) => {
     setPreset(type);
     const now = new Date();
     switch (type) {
+      case 'all-time':
+        setDate1('');
+        setDate2('');
+        break;
       case 'today':
         setDate1(format(now, 'yyyy-MM-dd'));
         setDate2('');
@@ -212,7 +227,6 @@ export default function SessionsPage() {
     let endD: Date | null = null;
 
     if (d1 && d2) {
-      // Smart sorting regardless of which date is picked first
       startD = d1 < d2 ? d1 : d2;
       endD = d1 > d2 ? d1 : d2;
     } else if (d1) {
@@ -223,24 +237,49 @@ export default function SessionsPage() {
       endD = d2;
     }
 
-    return extendedLogs.filter((log) => {
+    return sessions.filter((s) => {
+      const customerName = s.customer?.name || s.customerName || s.customer?.email || 'Customer';
+      const phone = s.customer?.phone || s.phone || '';
       const query = searchQuery.toLowerCase();
-      const matchesSearch = log.customerName.toLowerCase().includes(query) || log.phone.includes(query);
+      const matchesSearch = customerName.toLowerCase().includes(query) || phone.includes(query);
 
       let matchesDate = true;
       if (startD && endD) {
-        const logDate = new Date(log.checkInTime);
-        matchesDate = logDate >= startOfDay(startD) && logDate <= endOfDay(endD);
+        const sessionDate = new Date(s.startedAt || s.checkInTime);
+        matchesDate = sessionDate >= startOfDay(startD) && sessionDate <= endOfDay(endD);
       }
 
       return matchesSearch && matchesDate;
     });
-  }, [searchQuery, date1, date2, extendedLogs]);
+  }, [searchQuery, date1, date2, sessions]);
 
   const displayedLogs = filteredLogs.slice(0, visibleCount);
   const hasMore = visibleCount < filteredLogs.length;
 
-  if (!mounted) return null; // Avoid hydration mismatch
+  const exportCsv = () => {
+    if (filteredLogs.length === 0) return;
+    const headers = ['Customer Name', 'Phone', 'Email', 'Plan', 'Check-In Time', 'Status', 'Staff'];
+    const rows = filteredLogs.map((log) => [
+      `"${log.customer?.name || log.customerName || ''}"`,
+      `"${log.customer?.phone || log.phone || ''}"`,
+      `"${log.customer?.email || ''}"`,
+      `"${log.plan?.title || log.planName || ''}"`,
+      `"${log.startedAt || log.checkInTime || ''}"`,
+      `"${log.effectiveStatus || log.status || ''}"`,
+      `"${log.authorizedBy || 'Front Desk'}"`,
+    ]);
+    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `sessions-history-${format(new Date(), 'yyyy-MM-dd')}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  if (!mounted) return null;
 
   return (
     <>
@@ -249,7 +288,7 @@ export default function SessionsPage() {
           <h1 className="text-xl font-bold text-slate-100">Session History</h1>
           <p className="text-sm text-slate-500 mt-0.5">Historical log of all past and current sessions</p>
         </div>
-        <Button variant="outline" className="gap-2">
+        <Button variant="outline" className="gap-2" onClick={exportCsv} disabled={filteredLogs.length === 0}>
           <Download size={16} /> Export CSV
         </Button>
       </div>
@@ -272,6 +311,7 @@ export default function SessionsPage() {
             onChange={applyPreset}
             placeholder="Timeframe..."
             options={[
+              { label: 'All Time', value: 'all-time' },
               { label: 'Today', value: 'today' },
               { label: 'Yesterday', value: 'yesterday' },
               { label: 'This Week', value: 'this-week' },
@@ -309,46 +349,75 @@ export default function SessionsPage() {
             </tr>
           </thead>
           <tbody>
-            {displayedLogs.map((log) => {
-              const isSubscription = log.planName.toLowerCase().includes('month') || log.planName.toLowerCase().includes('week');
-              return (
-                <tr key={log.logId} className="border-b border-slate-700/40 last:border-0 hover:bg-slate-800/30 transition-colors">
-                  <td className="px-5 py-4">
-                    <p className="font-semibold text-slate-200 text-base">{log.customerName}</p>
-                    <p className="text-sm text-slate-500 mt-0.5">{log.phone}</p>
-                  </td>
-                  <td className="px-5 py-4">
-                    <span className="text-slate-300 font-medium">{log.planName}</span>
-                  </td>
-                  <td className="px-5 py-4 whitespace-nowrap">
-                    <div className="text-slate-300 font-medium">{format(new Date(log.checkInTime), 'MMM dd, yyyy')}</div>
-                    <div className="text-xs text-slate-500 mt-0.5">{format(new Date(log.checkInTime), 'hh:mm a')}</div>
-                  </td>
-                  <td className="px-5 py-4">
-                    {isSubscription ? (
-                      <Badge variant="outline" className="bg-purple-500/10 text-purple-400 border-purple-500/20">Subscription</Badge>
-                    ) : (
-                      <Badge variant="outline" className="bg-slate-500/10 text-slate-400 border-slate-500/30">One-off</Badge>
-                    )}
-                  </td>
-                  <td className="px-5 py-4">
-                    <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-full bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-300">
-                        {log.authorizedBy.charAt(0)}
-                      </div>
-                      <span className="text-slate-300">{log.authorizedBy}</span>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-            {displayedLogs.length === 0 && (
+            {loading ? (
               <tr>
-                <td colSpan={5} className="px-5 py-12 text-center">
-                  <Calendar size={32} className="text-slate-700 mx-auto mb-3" />
-                  <p className="text-slate-400 text-sm">No sessions found matching your filters.</p>
+                <td colSpan={5} className="px-5 py-16 text-center">
+                  <Loader2 className="w-6 h-6 text-orange-500 animate-spin mx-auto mb-2" />
+                  <p className="text-slate-400 text-sm">Loading session history...</p>
                 </td>
               </tr>
+            ) : (
+              <>
+                {displayedLogs.map((log) => {
+                  const customerName = log.customer?.name || log.customerName || log.customer?.email || 'Customer';
+                  const phone = log.customer?.phone || log.phone || 'N/A';
+                  const planName = log.plan?.title || log.planName || 'Workspace Pass';
+                  const checkInTime = log.startedAt || log.checkInTime;
+                  const authorizedBy = log.authorizedBy || 'Front Desk';
+                  const isSubscription = planName.toLowerCase().includes('month') || planName.toLowerCase().includes('week') || log.plan?.durationUnit === 'MONTHS';
+                  const status = log.effectiveStatus || log.status;
+
+                  return (
+                    <tr key={log.id || log.logId} className="border-b border-slate-700/40 last:border-0 hover:bg-slate-800/30 transition-colors">
+                      <td className="px-5 py-4">
+                        <p className="font-semibold text-slate-200 text-base">{customerName}</p>
+                        <p className="text-sm text-slate-500 mt-0.5">{phone}</p>
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-2">
+                          <span className="text-slate-300 font-medium">{planName}</span>
+                          {status === 'ACTIVE' && (
+                            <Badge variant="outline" className="bg-emerald-500/10 text-emerald-400 border-emerald-500/20 text-xs">Active</Badge>
+                          )}
+                          {status === 'TERMINATED' && (
+                            <Badge variant="outline" className="bg-red-500/10 text-red-400 border-red-500/20 text-xs">Ended</Badge>
+                          )}
+                          {status === 'EXPIRED' && (
+                            <Badge variant="outline" className="bg-zinc-800 text-zinc-400 border-zinc-700 text-xs">Expired</Badge>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-5 py-4 whitespace-nowrap">
+                        <div className="text-slate-300 font-medium">{checkInTime ? format(new Date(checkInTime), 'MMM dd, yyyy') : 'N/A'}</div>
+                        <div className="text-xs text-slate-500 mt-0.5">{checkInTime ? format(new Date(checkInTime), 'hh:mm a') : ''}</div>
+                      </td>
+                      <td className="px-5 py-4">
+                        {isSubscription ? (
+                          <Badge variant="outline" className="bg-purple-500/10 text-purple-400 border-purple-500/20">Subscription</Badge>
+                        ) : (
+                          <Badge variant="outline" className="bg-slate-500/10 text-slate-400 border-slate-500/30">One-off</Badge>
+                        )}
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 rounded-full bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-300">
+                            {authorizedBy.charAt(0).toUpperCase()}
+                          </div>
+                          <span className="text-slate-300">{authorizedBy}</span>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {displayedLogs.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-5 py-12 text-center">
+                      <Calendar size={32} className="text-slate-700 mx-auto mb-3" />
+                      <p className="text-slate-400 text-sm">No sessions found matching your filters.</p>
+                    </td>
+                  </tr>
+                )}
+              </>
             )}
           </tbody>
         </table>
