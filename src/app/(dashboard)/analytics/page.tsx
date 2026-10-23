@@ -42,10 +42,10 @@ export default function AnalyticsPage() {
         </div>
         <div className="rounded-xl border border-slate-700/60 bg-white p-4">
           <div className="flex items-center gap-2 mb-2">
-            <TrendingUp size={16} className="text-[#1A2E22]" />
+            <TrendingUp size={16} className="text-[#1A2E22] dark:text-[#93e370]" />
             <span className="text-xs text-slate-500">Weekly Revenue</span>
           </div>
-          <p className="text-2xl font-bold text-[#1A2E22]">
+          <p className="text-2xl font-bold text-[#1A2E22] dark:text-[#93e370]">
             {formatKoboToNaira(weeklyRevenue.reduce((s, d) => s + d.revenueKobo, 0))}
           </p>
           <p className="text-xs text-slate-500 mt-1">this week</p>
@@ -71,7 +71,7 @@ export default function AnalyticsPage() {
               {peakHours.map((h) => (
                 <div key={h.hour} className="flex-1 flex flex-col items-center gap-1">
                   <div
-                    className="w-full rounded-t-sm bg-[#1A2E22]/70 hover:bg-[#1A2E22] transition-colors"
+                    className="w-full rounded-t-sm bg-[#1A2E22]/70 hover:bg-[#1A2E22] dark:bg-[#52D06D]/80 dark:hover:bg-[#52D06D] transition-colors"
                     style={{ height: `${(h.checkins / maxPeakCount) * 100}%` }}
                     title={`${h.checkins} check-ins`}
                   />
@@ -122,7 +122,7 @@ export default function AnalyticsPage() {
                 </div>
                 <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-[#1A2E22] rounded-full transition-all"
+                    className="h-full bg-[#1A2E22] dark:bg-[#52D06D] rounded-full transition-all"
                     style={{ width: `${(plan.count / maxPlanCount) * 100}%` }}
                   />
                 </div>
@@ -152,7 +152,7 @@ export default function AnalyticsPage() {
                       <Medal size={16} aria-label="Rank 3" className="text-[#D97706]" />
                     ) : (
                       <span
-                        className="text-sm font-bold text-slate-600"
+                        className="text-sm font-bold text-slate-600 dark:text-slate-400"
                       >
                         #{i + 1}
                       </span>
@@ -162,7 +162,7 @@ export default function AnalyticsPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-[#1A2E22]">
+                    <span className="text-sm font-bold text-[#1A2E22] dark:text-[#93e370]">
                       {formatKoboToNaira(customer.totalSpentKobo)}
                     </span>
                     {i === 0 && <Badge variant="warning">Top Spender</Badge>}

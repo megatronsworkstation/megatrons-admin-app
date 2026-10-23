@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --background: #f8fafc;
@@ -40,6 +41,68 @@
   --color-zinc-600: #64748b;
   --color-zinc-700: #e2e8f0;
   --color-zinc-800: #f1f5f9;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #101a13;
+  --foreground: #f1f7f1;
+  --card: #1b2b20;
+  --card-foreground: #f1f7f1;
+  --border: #2b4030;
+  --input: #2b4030;
+  --secondary: #1b2b20;
+  --secondary-foreground: #e2eee3;
+  --muted: #1b2b20;
+  --muted-foreground: #9aafa0;
+
+  --color-slate-50: #101a13;
+  --color-slate-100: #f1f7f1;
+  --color-slate-200: #e2eee3;
+  --color-slate-300: #c5d5c7;
+  --color-slate-400: #9aafa0;
+  --color-slate-500: #8da28f;
+  --color-slate-600: #6f8873;
+  --color-slate-700: #2b4030;
+  --color-slate-800: #1b2b20;
+  --color-zinc-100: #f1f7f1;
+  --color-zinc-200: #e2eee3;
+  --color-zinc-300: #c5d5c7;
+  --color-zinc-400: #9aafa0;
+  --color-zinc-500: #8da28f;
+  --color-zinc-600: #6f8873;
+  --color-zinc-700: #2b4030;
+  --color-zinc-800: #1b2b20;
+}
+
+.dark .bg-white {
+  background-color: #1b2b20;
+}
+
+.dark .bg-white\/80 {
+  background-color: rgb(27 43 32 / 80%);
+}
+
+.catalogue-plan-select option {
+  background-color: #ffffff;
+  color: #102719;
+}
+
+.catalogue-plan-select option:hover,
+.catalogue-plan-select option:checked {
+  background-color: #52d06d;
+  color: #102719;
+}
+
+.dark .catalogue-plan-select option {
+  background-color: #1b2b20;
+  color: #f1f7f1;
+}
+
+.dark .catalogue-plan-select option:hover,
+.dark .catalogue-plan-select option:checked {
+  background-color: #52d06d;
+  color: #102719;
 }
 
 * {

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -11,8 +11,10 @@ import {
   ChevronLeft,
   ChevronRight,
   LogOut,
+  Moon,
   Package,
   ChartNoAxesCombined,
+  Sun,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useStaffAuth } from '@/context/StaffAuthContext';
@@ -27,8 +29,24 @@ const NAV_ITEMS = [
 
 export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
+  const [isDarkMode, setIsDarkMode] = useState(false);
   const pathname = usePathname();
   const { staff, logout } = useStaffAuth();
+
+  useEffect(() => {
+    const isDark = window.localStorage.getItem('dashboard-theme') === 'dark';
+    setIsDarkMode(isDark);
+    document.documentElement.classList.toggle('dark', isDark);
+
+    return () => document.documentElement.classList.remove('dark');
+  }, []);
+
+  const toggleTheme = () => {
+    const nextIsDark = !isDarkMode;
+    setIsDarkMode(nextIsDark);
+    document.documentElement.classList.toggle('dark', nextIsDark);
+    window.localStorage.setItem('dashboard-theme', nextIsDark ? 'dark' : 'light');
+  };
 
   return (
     <aside
@@ -93,7 +111,16 @@ export function Sidebar() {
       )}
 
       {/* Actions */}
-      <div className="px-2 pb-4 space-y-1">
+      <div className="px-2 pb-4 space-y-4">
+        <button
+          onClick={toggleTheme}
+          className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm text-white/75 hover:bg-white/10 hover:text-white transition-all"
+          title={collapsed ? (isDarkMode ? 'Switch to light mode' : 'Switch to dark mode') : undefined}
+          aria-label={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+        >
+          {isDarkMode ? <Sun size={18} className="flex-shrink-0" /> : <Moon size={18} className="flex-shrink-0" />}
+          {!collapsed && <span>{isDarkMode ? 'Light mode' : 'Dark mode'}</span>}
+        </button>
         <button
           onClick={logout}
           className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm text-white/75 hover:bg-white/10 hover:text-white transition-all"

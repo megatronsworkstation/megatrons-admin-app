@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Package, Plus, Copy, Edit2, Archive, Check } from 'lucide-react';
+import { Archive, Check, Copy, Crown, Edit2, Laptop, Plug, Plus, Presentation, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { fetchApi } from '@/lib/api';
@@ -30,6 +30,13 @@ export interface Plan {
   status: 'ACTIVE' | 'ARCHIVED';
   perks: string;
 }
+
+const PLAN_ICON_CONFIG: Record<Plan['type'], { icon: LucideIcon; className: string }> = {
+  ADDON: { icon: Plug, className: 'text-slate-400' },
+  CONFERENCE: { icon: Presentation, className: 'text-blue-500' },
+  VIP: { icon: Crown, className: 'text-[#D4AF37]' },
+  BASIC: { icon: Laptop, className: 'text-[#93e370]' },
+};
 
 export default function CataloguePage() {
   const [plans, setPlans] = useState<Plan[]>([]);
@@ -92,7 +99,7 @@ export default function CataloguePage() {
     <>
       <div className="mb-8 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-[#1A2E22] mb-2">CATALOGUE</h1>
+          <h1 className="text-2xl font-bold text-[#1A2E22] dark:text-[#93e370] mb-2">CATALOGUE</h1>
           <p className="text-zinc-400">Manage your subscription plans, add-ons, and pricing tiers.</p>
         </div>
         {activeTab === 'PLANS' && (
@@ -139,12 +146,16 @@ export default function CataloguePage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800/50">
-              {plans.map((plan) => (
-                <tr key={plan.id} className="hover:bg-zinc-800/20 transition-colors">
+              {plans.map((plan) => {
+                const PlanIcon = PLAN_ICON_CONFIG[plan.type];
+                const Icon = PlanIcon.icon;
+
+                return (
+                  <tr key={plan.id} className="hover:bg-zinc-800/20 transition-colors">
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
                       <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-zinc-800">
-                        <Package size={16} style={{ color: plan.color || '#9ca3af' }} />
+                        <Icon size={16} className={PlanIcon.className} />
                       </div>
                       <span className="font-medium text-zinc-200">{plan.title}</span>
                     </div>
@@ -165,7 +176,12 @@ export default function CataloguePage() {
                     {plan.status === 'ACTIVE' ? (
                       <Badge variant="success">Active</Badge>
                     ) : (
-                      <Badge variant="default">Archived</Badge>
+                      <Badge
+                        variant="default"
+                        className="bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600"
+                      >
+                        Archived
+                      </Badge>
                     )}
                   </td>
                   <td className="px-4 py-3 text-right">
@@ -186,8 +202,9 @@ export default function CataloguePage() {
                       </Button>
                     </div>
                   </td>
-                </tr>
-              ))}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         ) : (
@@ -209,7 +226,7 @@ export default function CataloguePage() {
                         <span key={i} className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-zinc-800 text-zinc-300 border border-zinc-700">
                           {perk}
                         </span>
-                      )) : <span className="italic text-zinc-600 text-xs">No perks assigned</span>}
+                      )                      ) : <span className="italic text-zinc-600 dark:text-zinc-400 text-xs">No perks assigned</span>}
                     </div>
                   </td>
                   <td className="px-4 py-3 text-right">

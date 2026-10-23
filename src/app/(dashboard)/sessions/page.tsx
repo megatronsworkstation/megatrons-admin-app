@@ -24,7 +24,7 @@ function CustomSelect({ value, onChange, options, placeholder, className }: any)
         onClick={() => setOpen(!open)}
         className="flex items-center justify-between w-full h-11 px-4 bg-white border border-slate-700/60 rounded-md cursor-pointer hover:border-slate-500 transition-colors shadow-sm whitespace-nowrap"
       >
-        <span className={value ? 'text-slate-200' : 'text-slate-500 font-medium'}>
+        <span className={cn(value ? 'text-slate-200' : 'text-slate-500 font-medium', 'dark:text-white')}>
           {selectedLabel}
         </span>
         <ChevronDown size={14} className={cn("text-slate-500 transition-transform duration-200 ml-3", open && "rotate-180")} />
@@ -32,18 +32,18 @@ function CustomSelect({ value, onChange, options, placeholder, className }: any)
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute top-full right-0 lg:left-0 mt-1 w-[200px] bg-white border border-slate-700/60 rounded-md shadow-xl z-50 overflow-hidden py-1">
+          <div className="absolute top-full right-0 lg:left-0 mt-1 w-[200px] bg-white dark:bg-[var(--card)] border border-slate-700/60 rounded-md shadow-xl z-50 overflow-hidden py-1">
             {options.map((o: any) => (
               <div
                 key={o.value}
                 onClick={() => { onChange(o.value); setOpen(false); }}
                 className={cn(
                   "flex items-center justify-between px-4 py-2.5 text-sm cursor-pointer transition-colors",
-                  o.value === value ? "bg-[#1A2E22]/10 text-[#1A2E22] font-medium" : "text-slate-300 hover:bg-slate-800"
+                  o.value === value ? "bg-[#1A2E22]/10 text-[#1A2E22] font-medium dark:text-white" : "text-slate-300 hover:bg-slate-800 dark:text-white"
                 )}
               >
                 {o.label}
-                {o.value === value && <Check size={14} className="text-[#1A2E22]" />}
+                {o.value === value && <Check size={14} className="text-[#1A2E22] dark:text-white" />}
               </div>
             ))}
           </div>
@@ -78,8 +78,8 @@ function DatePickerPill({ date, onChange, placeholder }: any) {
           open && "border-[#1A2E22]/50 ring-1 ring-[#1A2E22]/50"
         )}
       >
-        <Calendar size={15} className={open ? "text-[#1A2E22]" : "text-slate-500"} />
-        <span className={date ? 'text-slate-200' : 'text-slate-500 font-medium'}>
+        <Calendar size={15} className={cn(open ? "text-[#1A2E22]" : "text-slate-500", 'dark:text-white')} />
+        <span className={cn(date ? 'text-slate-200' : 'text-slate-500 font-medium', 'dark:text-white')}>
           {date ? format(parseISO(date), 'MMM dd, yyyy') : placeholder}
         </span>
       </div>
@@ -88,26 +88,26 @@ function DatePickerPill({ date, onChange, placeholder }: any) {
         <>
           <div className="fixed inset-0 z-40" onClick={(e) => { e.stopPropagation(); setOpen(false); }} />
           <div 
-            className="absolute top-full right-0 mt-2 p-4 bg-white border border-slate-700 shadow-2xl rounded-xl z-50 w-[280px]"
+            className="absolute top-full right-0 mt-2 p-4 bg-white dark:bg-[var(--card)] border border-slate-700 shadow-2xl rounded-xl z-50 w-[280px]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-between items-center mb-4">
               <button 
                 onClick={() => setViewDate(subMonths(viewDate, 1))}
-                className="p-1.5 hover:bg-slate-700 rounded-md text-slate-400 hover:text-slate-200 transition-colors"
+                className="p-1.5 hover:bg-slate-700 rounded-md text-slate-400 hover:text-slate-200 dark:text-white dark:hover:text-white transition-colors"
               >
                 <ChevronLeft size={16} />
               </button>
-              <div className="font-bold text-slate-200 text-sm">{format(viewDate, 'MMMM yyyy')}</div>
+              <div className="font-bold text-slate-200 dark:text-white text-sm">{format(viewDate, 'MMMM yyyy')}</div>
               <button 
                 onClick={() => setViewDate(addMonths(viewDate, 1))}
-                className="p-1.5 hover:bg-slate-700 rounded-md text-slate-400 hover:text-slate-200 transition-colors"
+                className="p-1.5 hover:bg-slate-700 rounded-md text-slate-400 hover:text-slate-200 dark:text-white dark:hover:text-white transition-colors"
               >
                 <ChevronRight size={16} />
               </button>
             </div>
             
-            <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-500 uppercase mb-2">
+            <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-500 dark:text-white uppercase mb-2">
               {['Su','Mo','Tu','We','Th','Fr','Sa'].map(d => <div key={d}>{d}</div>)}
             </div>
             
@@ -125,7 +125,8 @@ function DatePickerPill({ date, onChange, placeholder }: any) {
                       "w-8 h-8 rounded-md text-sm flex items-center justify-center transition-all",
                       isSelected ? "bg-[#1A2E22] text-white font-bold shadow-md shadow-[#1A2E22]/20" :
                       isCurrentMonth ? "text-slate-200 hover:bg-slate-700" : "text-slate-600 hover:bg-slate-800",
-                      !isSelected && isToday && "border border-[#1A2E22]/50 text-[#1A2E22]"
+                      !isSelected && isToday && "border border-[#1A2E22]/50 text-[#1A2E22]",
+                      "dark:text-white"
                     )}
                   >
                     {format(d, 'd')}

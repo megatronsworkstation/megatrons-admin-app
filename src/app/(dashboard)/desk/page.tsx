@@ -203,10 +203,10 @@ export default function DeskPage() {
       </div>
 
       {/* Table Container */}
-      <div className="rounded-xl border border-slate-700/60 bg-white overflow-auto max-h-[calc(100vh-220px)] relative">
+      <div className="rounded-xl border border-slate-700/60 bg-white dark:bg-[var(--card)] overflow-auto max-h-[calc(100vh-220px)] relative">
         {/* Table */}
         <table className="w-full text-sm">
-          <thead className="sticky top-0 z-10 bg-white shadow-[inset_0_-1px_0_0_rgba(51,65,85,0.6)]">
+          <thead className="sticky top-0 z-10 bg-white dark:bg-[var(--card)] shadow-[inset_0_-1px_0_0_rgba(51,65,85,0.6)]">
             <tr>
               <th className="text-left px-5 py-3 text-xs text-slate-500 font-semibold uppercase tracking-wider">Customer</th>
               <th className="text-left px-5 py-3 text-xs text-slate-500 font-semibold uppercase tracking-wider">Plan</th>
@@ -215,16 +215,11 @@ export default function DeskPage() {
               <th className="text-right px-5 py-3 text-xs text-slate-500 font-semibold uppercase tracking-wider">Action</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="bg-white dark:bg-[var(--card)]">
             {filteredSessions.map((session) => (
               <tr
                 key={session.sessionId}
-                className={cn(
-                  'border-b border-slate-700/40 last:border-0 transition-colors',
-                  session.status === 'active'
-                    ? 'bg-green-500/10 hover:bg-green-500/20'
-                    : 'bg-amber-500/10 hover:bg-amber-500/20'
-                )}
+                className="border-b border-slate-700/40 last:border-0 transition-colors hover:bg-slate-100 dark:hover:bg-[#25452e]"
               >
                 <td className="px-5 py-4">
                   <p className="font-semibold text-slate-200 text-base">{session.preferredName || session.customerName}</p>
@@ -278,14 +273,14 @@ export default function DeskPage() {
         </table>
         
         {loading && sessions.length === 0 && (
-          <div className="flex flex-col items-center justify-center h-48 text-center bg-white">
+          <div className="flex flex-col items-center justify-center h-48 text-center bg-white dark:bg-[var(--card)]">
             <RefreshCw size={26} className="text-[#1A2E22] animate-spin mb-3" />
             <p className="text-slate-400 text-sm">Loading sessions from database...</p>
           </div>
         )}
 
         {!loading && filteredSessions.length === 0 && (
-          <div className="flex flex-col items-center justify-center h-48 text-center bg-white">
+          <div className="flex flex-col items-center justify-center h-48 text-center bg-white dark:bg-[var(--card)]">
             <Users size={32} className="text-slate-700 mb-3" />
             <p className="text-slate-400 text-sm">
               {searchQuery ? `No ${filter} sessions matching "${searchQuery}"` : `No ${filter} sessions right now`}

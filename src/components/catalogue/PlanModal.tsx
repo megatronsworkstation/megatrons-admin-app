@@ -96,7 +96,7 @@ export function PlanModal({
               required
               value={formData.title || ''}
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-              className="bg-zinc-800 border-zinc-700 mt-1 text-zinc-200"
+              className="catalogue-plan-select bg-zinc-800 border-zinc-700 mt-1 text-zinc-200 focus:border-[#52D06D] focus:ring-[#52D06D]"
             />
           </div>
           
@@ -109,7 +109,7 @@ export function PlanModal({
                 min={0}
                 value={formData.priceKobo !== undefined ? formData.priceKobo / 100 : ''}
                 onChange={(e) => setFormData({ ...formData, priceKobo: Number(e.target.value) * 100 })}
-                className="bg-zinc-800 border-zinc-700 mt-1 text-zinc-200"
+                className="catalogue-plan-select bg-zinc-800 border-zinc-700 mt-1 text-zinc-200 focus:border-[#52D06D] focus:ring-[#52D06D]"
               />
             </div>
             <div>
@@ -117,7 +117,7 @@ export function PlanModal({
               <Select
                 value={formData.type || 'BASIC'}
                 onChange={(e) => setFormData({ ...formData, type: e.target.value as any })}
-                className="bg-zinc-800 border-zinc-700 mt-1 text-zinc-200"
+                className="catalogue-plan-select bg-zinc-800 border-zinc-700 mt-1 text-zinc-200 focus:border-[#52D06D] focus:ring-[#52D06D]"
               >
                 <option value="BASIC">Basic Workspace</option>
                 <option value="VIP">VIP Suite</option>
@@ -136,7 +136,7 @@ export function PlanModal({
                 min={1}
                 value={formData.durationValue !== undefined ? formData.durationValue : 1}
                 onChange={(e) => setFormData({ ...formData, durationValue: Number(e.target.value) })}
-                className="bg-zinc-800 border-zinc-700 mt-1 text-zinc-200"
+                className="catalogue-plan-select bg-zinc-800 border-zinc-700 mt-1 text-zinc-200 focus:border-[#52D06D] focus:ring-[#52D06D]"
               />
             </div>
             <div>

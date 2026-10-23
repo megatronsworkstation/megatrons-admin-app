@@ -77,7 +77,7 @@ function PlanDropdown({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
-        className="flex w-full items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2 text-left text-sm text-[#475569] transition-colors hover:border-slate-300 focus:outline-none focus:ring-1 focus:ring-[#1A2E22]"
+        className="flex w-full items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2 text-left text-sm text-[#475569] transition-colors hover:border-slate-300 focus:outline-none focus:ring-1 focus:ring-[#1A2E22] dark:border-slate-700 dark:bg-[var(--card)] dark:text-white"
       >
         <span className="flex items-center gap-2">
           {selectedPlan?.vip && <Star size={15} aria-hidden="true" className="fill-[#D4AF37] text-[#D4AF37]" />}
@@ -90,11 +90,11 @@ function PlanDropdown({
         <div
           role="listbox"
           aria-label="Initial Plan"
-          className="absolute bottom-full z-20 mb-1 max-h-56 w-full overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-xl"
+          className="absolute bottom-full z-20 mb-1 max-h-56 w-full overflow-y-auto rounded-md border border-slate-200 bg-white dark:bg-[var(--card)] dark:border-slate-700 py-1 shadow-xl"
         >
           {PLAN_GROUPS.map((group) => (
             <div key={group.label}>
-              <div className={`flex items-center gap-1.5 px-3 py-2 text-xs font-semibold ${group.vip ? 'text-[#D4AF37]' : group.conference ? 'text-[#52D06D]' : 'text-[#36454F]'}`}>
+              <div className={`flex items-center gap-1.5 px-3 py-2 text-xs font-semibold ${group.vip ? 'text-[#D4AF37]' : group.conference ? 'text-[#52D06D]' : 'text-[#36454F] dark:text-white'}`}>
                 {group.vip && <Star size={13} aria-hidden="true" className="fill-[#D4AF37] text-[#D4AF37]" />}
                 {group.label}
               </div>
@@ -108,7 +108,7 @@ function PlanDropdown({
                     onChange(option.value);
                     setOpen(false);
                   }}
-                  className="flex w-full items-center justify-between px-3 py-2 text-left text-sm text-black hover:bg-[#52D06D] hover:text-black aria-selected:bg-[#52D06D] aria-selected:font-medium aria-selected:text-black"
+                  className="flex w-full items-center justify-between px-3 py-2 text-left text-sm text-black dark:text-white hover:bg-[#52D06D] hover:text-[#102719] aria-selected:bg-[#52D06D] aria-selected:font-medium aria-selected:text-[#102719]"
                 >
                   {option.label}
                   {value === option.value && <Check size={15} aria-hidden="true" />}
@@ -164,7 +164,7 @@ export function WalkInRegistration({ open, onClose }: WalkInRegistrationProps) {
             <UserPlus size={16} className="text-green-700" />
           </div>
           <div>
-            <DialogTitle className="text-[#1A2E22]">Walk-In Registration</DialogTitle>
+            <DialogTitle className="text-[#1A2E22] dark:text-white">Walk-In Registration</DialogTitle>
             <p className="text-xs text-slate-500 mt-0.5">Register a new customer at the front desk</p>
           </div>
         </div>
