@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { ADMIN_AUTH_CONFIG } from '@/config/admin-auth.config';
 
 export function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const { pathname, searchParams } = request.nextUrl;
   const staffToken =
     request.cookies.get(ADMIN_AUTH_CONFIG.AUTH_COOKIE_NAME)?.value ||
     request.cookies.get('mg_session')?.value ||
@@ -13,19 +13,23 @@ export function middleware(request: NextRequest) {
     pathname.startsWith('/api') ||
     pathname.startsWith('/auth');
 
-  // 1. Unauthenticated user attempting to access any dashboard route
+  // 1. Unauthenticated user attempting to access any protected route
   if (!staffToken && !isPublicRoute) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = ADMIN_AUTH_CONFIG.SIGN_IN_ROUTE;
-    loginUrl.searchParams.set('redirectTo', pathname);
+    if (pathname !== '/') {
+      loginUrl.searchParams.set('redirectTo', pathname);
+    }
     return NextResponse.redirect(loginUrl);
   }
 
-  // 2. Authenticated user visiting /login directly
-  if (staffToken && isLoginPage) {
-    const deskUrl = request.nextUrl.clone();
-    deskUrl.pathname = '/desk';
-    return NextResponse.redirect(deskUrl);
+  // 2. Prevent redirect loops if an error param is present on /login
+  if (staffToken && isLoginPage && searchParams.has('error')) {
+    const response = NextResponse.next();
+    response.cookies.delete(ADMIN_AUTH_CONFIG.AUTH_COOKIE_NAME);
+    response.cookies.delete('mg_session');
+    response.cookies.delete('__Host-mg_session');
+    return response;
   }
 
   return NextResponse.next();

@@ -15,9 +15,14 @@ function LoginContent() {
 
   useEffect(() => {
     if (isAuthenticated) {
-      router.push('/desk');
+      const redirectTo = searchParams.get('redirectTo');
+      const safePath =
+        redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//')
+          ? redirectTo
+          : '/desk';
+      router.replace(safePath);
     }
-  }, [isAuthenticated, router]);
+  }, [isAuthenticated, router, searchParams]);
 
   useEffect(() => {
     const errCode = searchParams.get('error');

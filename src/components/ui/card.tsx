@@ -26,3 +26,6 @@ export function CardTitle({ className, children }: { className?: string; childre
 export function CardBody({ className, ...props }: CardProps) {
   return <div className={cn('p-5', className)} {...props} />;
 }
+
+export const CardContent = CardBody;
+

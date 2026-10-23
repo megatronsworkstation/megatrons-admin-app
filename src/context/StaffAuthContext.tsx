@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { fetchApi } from '@/lib/api';
 
 export interface StaffUser {
@@ -14,6 +14,7 @@ export interface StaffUser {
 interface StaffAuthContextType {
   staff: StaffUser | null;
   isAuthenticated: boolean;
+  isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
   loginWithGoogle: () => Promise<void>;
   logout: () => void;
@@ -23,16 +24,33 @@ const StaffAuthContext = createContext<StaffAuthContextType | undefined>(undefin
 
 export function StaffAuthProvider({ children }: { children: React.ReactNode }) {
   const [staff, setStaff] = useState<StaffUser | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const logout = useCallback(() => {
+    fetchApi('/auth/logout', { method: 'POST' }).catch(() => {});
+    fetch('/auth/logout', { method: 'POST' }).catch(() => {});
+    document.cookie = 'mg_session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT;';
+    document.cookie = '__Host-mg_session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT;';
+    document.cookie = 'megatron_staff_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT;';
+    setStaff(null);
+    window.location.href = '/login';
+  }, []);
 
   useEffect(() => {
+    let isMounted = true;
+
     async function resolveCurrentStaff() {
       try {
+        setIsLoading(true);
         const profile = await fetchApi<{
           id: string;
           name: string | null;
           email: string;
           role: string;
         }>('/me');
+
+        if (!isMounted) return;
+
         if (profile && (profile.role === 'ADMIN' || profile.role === 'admin')) {
           setStaff({
             id: profile.id,
@@ -44,15 +62,28 @@ export function StaffAuthProvider({ children }: { children: React.ReactNode }) {
         } else {
           setStaff(null);
           if (profile) {
-            logout();
+            // Logged in as normal customer or lacking admin privileges
+            fetch('/auth/logout', { method: 'POST' }).catch(() => {});
+            window.location.href = '/login?error=not_admin';
+            return;
           }
         }
       } catch {
-        setStaff(null);
+        if (isMounted) {
+          setStaff(null);
+        }
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
       }
     }
 
     resolveCurrentStaff();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const loginWithGoogle = async () => {
@@ -72,20 +103,12 @@ export function StaffAuthProvider({ children }: { children: React.ReactNode }) {
     throw new Error('Password authentication is disabled. Please sign in with your authorized admin Google account.');
   };
 
-  const logout = () => {
-    fetchApi('/auth/logout', { method: 'POST' }).catch(() => {});
-    document.cookie = 'mg_session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT;';
-    document.cookie = '__Host-mg_session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT;';
-    document.cookie = 'megatron_staff_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT;';
-    setStaff(null);
-    window.location.href = '/login';
-  };
-
   return (
     <StaffAuthContext.Provider
       value={{
         staff,
         isAuthenticated: !!staff,
+        isLoading,
         login,
         loginWithGoogle,
         logout,

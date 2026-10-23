@@ -90,10 +90,10 @@ export default function CataloguePage() {
 
   return (
     <>
-      <div className="mb-8 flex items-center justify-between">
+      <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-white mb-2">Catalogue</h1>
-          <p className="text-zinc-400">Manage your subscription plans, add-ons, and pricing tiers.</p>
+          <h1 className="text-xl font-bold text-slate-100">Catalogue</h1>
+          <p className="text-sm text-slate-500 mt-0.5">Manage your subscription plans, add-ons, and pricing tiers.</p>
         </div>
         {activeTab === 'PLANS' && (
           <Button 
