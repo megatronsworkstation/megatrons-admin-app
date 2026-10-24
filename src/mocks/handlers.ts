@@ -743,7 +743,7 @@ export function createHandlers(scenario: Scenario) {
       }),
     ),
 
-    // ---- Desk sales (proposed endpoint, see src/lib/sales.ts) ----
+    // ---- Desk sales (megatrons-api#17) ----
     http.post(
       `${V}/admin/sales`,
       api(async ({ request }) => {

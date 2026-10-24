@@ -1,7 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { Banknote, Check, Copy, CreditCard, DoorClosed, Info, Landmark, LogIn, TriangleAlert, UserPlus } from 'lucide-react';
+import { Banknote, Check, Copy, CreditCard, DoorClosed, Landmark, LogIn, TriangleAlert } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { Radio, RadioGroup } from 'react-aria-components';
 import { toast } from 'sonner';
@@ -16,7 +16,7 @@ import { notifyDone, notifyError } from '@/lib/actions';
 import { $api, api, type Schemas } from '@/lib/api/client';
 import { firstName, maskPhone, naira, normalisePhone, span, time } from '@/lib/format';
 import { useConfig, useCustomer } from '@/lib/queries';
-import { createDeskSale, DESK_SALES_ENABLED, type DeskPaymentMethod, type DeskSale } from '@/lib/sales';
+import { createDeskSale, type DeskPaymentMethod, type DeskSale } from '@/lib/sales';
 import { useCustomerParam, useSellParam } from '@/lib/ui-state';
 import { useNow } from '@/lib/use-now';
 import { cn } from '@/lib/utils';
@@ -113,19 +113,6 @@ function useSellForm({ onClose }: { onClose: () => void }) {
     return data;
   }
 
-  async function saveCustomerOnly() {
-    setSaving(true);
-    try {
-      const c = await ensureCustomer();
-      notifyDone(`${firstName(c.name)} is registered`, 'They can buy their plan in the app, or here once desk sales are on.');
-      onClose();
-    } catch (e) {
-      notifyError("Couldn't save the customer", e as never);
-    } finally {
-      setSaving(false);
-    }
-  }
-
   async function sell(checkIn: boolean) {
     if (!plan) return;
     setSaving(true);
@@ -152,7 +139,7 @@ function useSellForm({ onClose }: { onClose: () => void }) {
       onClose();
     } catch (e) {
       // A dropped connection may have recorded the sale; the same key makes pressing again safe.
-      if (e instanceof Error) notifyError("Couldn't confirm the sale", { message: "Check the connection and press again. It won't be recorded twice." } as never);
+      if (e instanceof Error) notifyError("Couldn't confirm the sale", e, "Check the connection and press again. It won't be recorded twice.");
       else notifyError("Couldn't complete the sale", e as never);
     } finally {
       setSaving(false);
@@ -302,12 +289,12 @@ function useSellForm({ onClose }: { onClose: () => void }) {
           )}
         </section>
 
-        {DESK_SALES_ENABLED && plan && !openNow ? (
+        {plan && !openNow ? (
           <Notice tone="neutral" icon={DoorClosed} title="We're closed, so check-in is off">
             You can still register and sell. They can check in when we&apos;re open.
           </Notice>
         ) : null}
-        {DESK_SALES_ENABLED && plan && shortened ? (
+        {plan && shortened ? (
           <div className="space-y-2.5">
             <Notice tone="warning" icon={TriangleAlert} title={`Only ${span(minutesLeft * 60_000)} before closing at ${time(config?.today.closesAt)}`}>
               Checking in now cuts their {plan.title} by {span((plan.durationValue * 60 - minutesLeft) * 60_000)}. Unstarted passes don&apos;t expire, so they can
@@ -322,32 +309,18 @@ function useSellForm({ onClose }: { onClose: () => void }) {
     ),
     footer: (
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
-        {!DESK_SALES_ENABLED ? (
-          <Notice tone="neutral" icon={Info} title="Taking payment here needs an API update" className="py-2.5 md:flex-1">
-            Register them now. They can buy their plan in the app until then.
-          </Notice>
-        ) : (
-          <div className="min-w-0 md:flex-1">
-            <p className="truncate text-sm font-semibold">{plan && customerName ? `${plan.title} for ${customerName}` : 'Pick a customer and a pass'}</p>
-            <p className="text-xs text-fg-3">{method === 'CASH' ? 'Cash' : method === 'POS' ? 'POS card' : 'Bank transfer'}{plan ? ` · ${naira(due)}` : ''}</p>
-          </div>
-        )}
+        <div className="min-w-0 md:flex-1">
+          <p className="truncate text-sm font-semibold">{plan && customerName ? `${plan.title} for ${customerName}` : 'Pick a customer and a pass'}</p>
+          <p className="text-xs text-fg-3">{method === 'CASH' ? 'Cash' : method === 'POS' ? 'POS card' : 'Bank transfer'}{plan ? ` · ${naira(due)}` : ''}</p>
+        </div>
         <div className="flex gap-2 max-md:[&>*]:flex-1">
           <Button onPress={onClose}>Cancel</Button>
-          {DESK_SALES_ENABLED ? (
-            <>
-              <Button isDisabled={!ready || saving} onPress={() => sell(false)}>
-                {picked ? 'Sell only' : 'Register only'}
-              </Button>
-              <Button variant="primary" icon={LogIn} isDisabled={!ready || !canCheckIn} isPending={saving} onPress={() => sell(true)}>
-                {picked ? 'Sell & Check In' : 'Register & Check In'}
-              </Button>
-            </>
-          ) : (
-            <Button variant="primary" icon={UserPlus} isDisabled={!!picked || !newCustomerReady} isPending={saving} onPress={saveCustomerOnly}>
-              Register customer
-            </Button>
-          )}
+          <Button isDisabled={!ready || saving} onPress={() => sell(false)}>
+            {picked ? 'Sell only' : 'Register only'}
+          </Button>
+          <Button variant="primary" icon={LogIn} isDisabled={!ready || !canCheckIn} isPending={saving} onPress={() => sell(true)}>
+            {picked ? 'Sell & Check In' : 'Register & Check In'}
+          </Button>
         </div>
       </div>
     ),

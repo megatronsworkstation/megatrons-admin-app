@@ -1,9 +1,4 @@
-/**
- * Desk sales (walk-in, cash, transfer at the counter, POS) via POST /v1/admin/sales
- * (megatrons-api#17). Off until that is deployed and NEXT_PUBLIC_DESK_SALES=1 is set;
- * until then the dialog says so plainly.
- */
-export const DESK_SALES_ENABLED = process.env.NEXT_PUBLIC_DESK_SALES === '1';
+/** Desk sales (walk-in, cash, transfer at the counter, POS) via POST /v1/admin/sales (megatrons-api#17). */
 
 export type DeskPaymentMethod = 'CASH' | 'TRANSFER' | 'POS';
 
@@ -31,5 +26,9 @@ export async function createDeskSale(sale: DeskSale, idempotencyKey: string): Pr
     headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
     body: JSON.stringify(sale),
   });
-  if (!res.ok) throw await res.json().catch(() => new Error(`HTTP ${res.status}`));
+  if (res.ok) return;
+  const error = await res.json().catch(() => null);
+  // An API from before megatrons-api#17 has no such route: say it needs the update, not "try again".
+  if (error?.code === 'NOT_FOUND' && error.message === 'Route not found.') throw { ...error, code: 'NOT_IMPLEMENTED' };
+  throw error ?? new Error(`HTTP ${res.status}`);
 }
