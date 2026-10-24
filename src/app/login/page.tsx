@@ -1,126 +1,105 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import { LogIn, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Zap, ShieldAlert } from 'lucide-react';
-import { useStaffAuth } from '@/context/StaffAuthContext';
+import { Suspense, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Notice } from '@/components/ui/misc';
+import { Logo } from '@/components/brand/logo';
+import { signInWithGoogle, useMe } from '@/lib/auth';
+import { safeReturnPath } from '@/lib/return-path';
 
-function LoginContent() {
+const ERRORS: Record<string, string> = {
+  not_admin: "That Google account isn't on the staff list. Ask a manager to add you.",
+  unauthorized: "That Google account isn't on the staff list. Ask a manager to add you.",
+  invalid_state: 'Sign-in took too long. Try again.',
+  missing_token: 'Sign-in didn’t finish. Try again.',
+  handover_failed: "That sign-in didn't start in this browser, or it took too long. Sign in again.",
+  oauth_not_configured: "Google sign-in isn't set up on the server yet.",
+  token_exchange_failed: "Google didn't confirm the sign-in. Try again.",
+};
+
+
+function LoginCard() {
+  const params = useSearchParams();
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const { loginWithGoogle, isAuthenticated } = useStaffAuth();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const me = useMe();
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const errorCode = params.get('error');
+  const returnTo = safeReturnPath(params.get('redirectTo'));
 
   useEffect(() => {
-    if (isAuthenticated) {
-      const redirectTo = searchParams.get('redirectTo');
-      const safePath =
-        redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//')
-          ? redirectTo
-          : '/desk';
-      router.replace(safePath);
-    }
-  }, [isAuthenticated, router, searchParams]);
-
-  useEffect(() => {
-    const errCode = searchParams.get('error');
-    if (errCode) {
-      switch (errCode) {
-        case 'not_admin':
-        case 'unauthorized':
-          setError('Access denied. Administrator privileges are required.');
-          break;
-        case 'oauth_not_configured':
-          setError('Google OAuth is not configured on the server.');
-          break;
-        case 'invalid_state':
-          setError('Sign-in session expired. Please try again.');
-          break;
-        case 'token_exchange_failed':
-          setError('Failed to authenticate with Google. Please try again.');
-          break;
-        default:
-          setError('Sign-in failed. Please try again with an authorized administrator account.');
-      }
-    }
-  }, [searchParams]);
-
-  const handleGoogleSignIn = async () => {
-    setError('');
-    setLoading(true);
-    try {
-      await loginWithGoogle();
-    } catch {
-      setError('Failed to initiate Google sign-in. Please try again.');
-      setLoading(false);
-    }
-  };
+    if (me.data?.role === 'ADMIN' && !errorCode) router.replace(returnTo);
+  }, [me.data, errorCode, returnTo, router]);
 
   return (
-    <div className="w-full max-w-sm">
-      {/* Logo */}
-      <div className="flex flex-col items-center mb-8">
-        <div className="w-14 h-14 rounded-2xl bg-orange-500 flex items-center justify-center shadow-lg shadow-orange-500/30 mb-4">
-          <Zap size={28} className="text-white" />
-        </div>
-        <h1 className="text-2xl font-bold text-white">Megatron Console</h1>
-        <p className="text-slate-400 text-sm mt-1">Authorized Staff & Admin Access</p>
+    <div className="w-full max-w-[380px] space-y-5">
+      <div className="md:hidden">
+        <Logo className="mb-6 h-14 w-[52px] text-accent-fg" />
       </div>
-
-      {error && (
-        <div className="flex items-start gap-2.5 text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3.5 py-3 mb-6">
-          <ShieldAlert size={18} className="shrink-0 mt-0.5" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {/* Google Sign-in */}
+      <div className="space-y-2">
+        <h1 className="font-display text-[28px] font-semibold tracking-tight">Staff sign in</h1>
+        <p className="text-sm leading-relaxed text-fg-2">Use the Google account your manager added. Customers sign in on the main app instead.</p>
+      </div>
+      {errorCode || failed ? (
+        <Notice tone="danger" icon={ShieldAlert} title="Couldn't sign you in">
+          {failed ? "Couldn't reach the server. Check your connection and try again." : (ERRORS[errorCode!] ?? 'Sign-in failed. Try again.')}
+        </Notice>
+      ) : null}
       <Button
-        type="button"
-        onClick={handleGoogleSignIn}
-        className="w-full bg-white hover:bg-slate-100 text-slate-900 font-medium h-12 flex items-center justify-center gap-2.5 text-sm shadow-md transition-all"
-        disabled={loading}
+        size="lg"
+        block
+        icon={LogIn}
+        isPending={pending}
+        className="bg-white text-[#1f1f1f] data-hovered:bg-white/90"
+        onPress={async () => {
+          setPending(true);
+          setFailed(false);
+          try {
+            await signInWithGoogle(`/auth/callback?returnPath=${encodeURIComponent(returnTo)}`);
+          } catch {
+            setFailed(true);
+            setPending(false);
+          }
+        }}
       >
-        <svg className="w-4 h-4" viewBox="0 0 24 24">
-          <path
-            d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-            fill="#4285F4"
-          />
-          <path
-            d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-            fill="#34A853"
-          />
-          <path
-            d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-            fill="#FBBC05"
-          />
-          <path
-            d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-            fill="#EA4335"
-          />
-        </svg>
-        {loading ? 'Connecting to Google...' : 'Sign In with Google'}
+        Continue with Google
       </Button>
-
-      <p className="text-center text-xs text-slate-500 mt-6 leading-relaxed">
-        Access is restricted to authorized administrative accounts. Unauthorized access attempts are monitored and logged.
-      </p>
-
-      <p className="text-center text-xs text-slate-600 mt-6">
-        Megatron Workstation — Internal Operations
-      </p>
+      <Notice tone="neutral" icon={ShieldCheck} title="Not on the staff list?">
+        Ask a manager to add you as an admin.
+      </Notice>
     </div>
   );
 }
 
 export default function LoginPage() {
   return (
-    <div className="min-h-screen bg-[#0f1117] flex items-center justify-center p-4">
-      <Suspense fallback={<div className="text-slate-400 text-sm">Loading...</div>}>
-        <LoginContent />
-      </Suspense>
+    <div className="flex min-h-dvh bg-bg" data-theme-surface>
+      <section
+        className="relative hidden w-1/2 flex-col justify-between overflow-hidden p-16 md:flex"
+        style={{ background: 'linear-gradient(140deg, #001E12, #002B1A 60%, #033522)' }}
+      >
+        <div aria-hidden className="absolute -right-24 -top-40 size-[520px] rounded-full" style={{ background: 'radial-gradient(circle, #AAFF7E2E, transparent 70%)' }} />
+        <div className="relative flex items-center gap-3">
+          <Logo className="h-[39px] w-9 text-[#AAFF7E]" />
+          <span className="font-display text-lg font-semibold text-[#F3FFEB]">Megatron&apos;s Workstation</span>
+        </div>
+        <div className="relative space-y-4">
+          <p className="font-display text-[56px] leading-[1.05] tracking-tight text-white">
+            One space.
+            <br />
+            Infinite ideas.
+          </p>
+          <p className="max-w-[440px] text-base leading-relaxed text-[#B2C8B6]">The staff app for the front desk, payments and the people who run the hub.</p>
+        </div>
+        <p className="relative text-[13px] text-[#7A9483]">Staff only</p>
+      </section>
+      <section className="flex flex-1 items-center justify-center bg-surface px-6 py-[max(40px,env(safe-area-inset-top))]">
+        <Suspense>
+          <LoginCard />
+        </Suspense>
+      </section>
     </div>
   );
 }

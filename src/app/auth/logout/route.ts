@@ -1,6 +1,6 @@
-import { NextResponse, type NextRequest } from 'next/server';
+import { NextResponse } from 'next/server';
 
-export async function POST(request: NextRequest) {
+export async function POST() {
   const response = NextResponse.json({ success: true });
   const isProd = process.env.NODE_ENV === 'production';
   const cookieOpts = {
