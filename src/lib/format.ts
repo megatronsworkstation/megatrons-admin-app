@@ -77,3 +77,16 @@ export function initials(name: string | null | undefined, fallback = '?'): strin
 export function firstName(name: string | null | undefined): string {
   return (name ?? '').trim().split(/\s+/)[0] || 'them';
 }
+
+/** 1,234,567 bytes → "1.2 MB". */
+export function fileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  let n = bytes / 1024;
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) {
+    n /= 1024;
+    i += 1;
+  }
+  return `${n >= 100 ? Math.round(n) : n.toFixed(1)} ${units[i]}`;
+}

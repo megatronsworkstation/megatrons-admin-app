@@ -7,6 +7,7 @@ import type { Schemas } from '@/lib/api/client';
 import {
   buildDb,
   closingFor,
+  DAY,
   HOUR,
   iso,
   MIN,
@@ -20,6 +21,7 @@ import {
   type MockDb,
   type Plan,
   type Purchase,
+  type Receipt,
   type Scenario,
   type Session,
   type User,
@@ -52,6 +54,37 @@ function fail(code: Code, message: string, fieldErrors?: Record<string, string[]
 let db: MockDb;
 /** Desk sales by Idempotency-Key, for replaying retries. */
 const sales = new Map<string, { body: string; result: unknown }>();
+/** Storage cleanups by Idempotency-Key. */
+const cleanups = new Map<string, unknown>();
+
+type PurgeableReceipt = Receipt & { purgedAt?: string | null };
+
+/** Receipts of orders whose pass ended before the cutoff, as the API's cleanup picks them. */
+function cleanupCandidates(olderThanDays: number) {
+  const cutoff = Date.now() - olderThanDays * DAY;
+  const receipts = new Map<string, PurgeableReceipt>();
+  const orders = new Set<string>();
+  let oldestEnd: number | null = null;
+  for (const s of db.sessions) {
+    if (s.status === 'ACTIVE') continue;
+    const end = Date.parse(s.terminatedAt ?? s.expiresAt ?? s.currentAccessEndsAt ?? s.startedAt);
+    if (end >= cutoff) continue;
+    const p = findPurchase(s.purchaseId);
+    for (const r of (db.receipts.get(p.id) ?? []) as PurgeableReceipt[]) {
+      if (r.purgedAt) continue;
+      receipts.set(r.id, r);
+      orders.add(p.paymentReference);
+      oldestEnd = oldestEnd == null ? end : Math.min(oldestEnd, end);
+    }
+  }
+  return { cutoff, receipts: [...receipts.values()], orders: orders.size, oldestEnd };
+}
+
+function purgedTotals() {
+  const all = new Map<string, PurgeableReceipt>();
+  for (const list of db.receipts.values()) for (const r of list as PurgeableReceipt[]) if (r.purgedAt) all.set(r.id, r);
+  return { purgedSoFar: all.size, purgedBytesSoFar: [...all.values()].reduce((n, r) => n + r.sizeBytes, 0) };
+}
 
 /** Wraps a resolver: realistic latency, up-to-date clocks, and API-shaped errors. */
 function api(resolver: HttpResponseResolver<Record<string, string>, never>): HttpResponseResolver<Record<string, string>, never> {
@@ -519,7 +552,8 @@ export function createHandlers(scenario: Scenario) {
       `${V}/admin/purchases/:id/receipts/:receiptId/url`,
       api(({ params }) => {
         const p = findPurchase(params.id);
-        const r = db.receipts.get(p.id)?.find((x) => x.id === params.receiptId) ?? fail('NOT_FOUND', 'Receipt not found.');
+        const r = (db.receipts.get(p.id)?.find((x) => x.id === params.receiptId) as PurgeableReceipt | undefined) ?? fail('NOT_FOUND', 'Receipt not found.');
+        if (r.purgedAt) fail('NOT_FOUND', 'This receipt was deleted after 3 months to save storage.');
         return json({ url: r.contentType === 'application/pdf' ? receiptPdf(p, r) : receiptSvg(p, r), expiresAt: iso(Date.now() + 5 * MIN) });
       }),
     ),
@@ -760,6 +794,51 @@ export function createHandlers(scenario: Scenario) {
         const result = { purchase: detail(p), session };
         sales.set(key, { body: raw, result });
         return json(result, 201);
+      }),
+    ),
+
+    // ---- Receipt storage (megatrons-api#17 contract) ----
+    http.get(
+      `${V}/admin/storage/usage`,
+      api(() => {
+        const stored = new Map<string, PurgeableReceipt>();
+        for (const list of db.receipts.values()) for (const r of list as PurgeableReceipt[]) if (!r.purgedAt) stored.set(r.id, r);
+        const receiptsBytes = [...stored.values()].reduce((n, r) => n + r.sizeBytes, 0);
+        // As if on Supabase Free: the limit covers every bucket, so pretend a few other files exist too.
+        return json({ driver: 'supabase', receiptsBytes, receiptsCount: stored.size, totalBytes: receiptsBytes + 3_400_000, limitBytes: 1_073_741_824, updatedAt: iso(Date.now()) });
+      }),
+    ),
+
+    http.get(
+      `${V}/admin/storage/receipts/cleanup`,
+      api(({ request }) => {
+        const olderThanDays = Number(q(request).get('olderThanDays') ?? 90);
+        if (!(olderThanDays >= 90)) fail('VALIDATION_ERROR', 'olderThanDays must be at least 90.', { olderThanDays: ['Must be at least 90'] });
+        const c = cleanupCandidates(olderThanDays);
+        return json({
+          olderThanDays,
+          cutoff: iso(c.cutoff),
+          receipts: c.receipts.length,
+          bytes: c.receipts.reduce((n, r) => n + r.sizeBytes, 0),
+          orders: c.orders,
+          oldestEndedAt: c.oldestEnd != null ? iso(c.oldestEnd) : null,
+          ...purgedTotals(),
+        });
+      }),
+    ),
+    http.post(
+      `${V}/admin/storage/receipts/cleanup`,
+      api(async ({ request }) => {
+        const key = request.headers.get('Idempotency-Key') ?? '';
+        if (cleanups.has(key)) return json(cleanups.get(key));
+        const { olderThanDays } = await body<{ olderThanDays: number; reason?: string }>(request);
+        if (!(olderThanDays >= 90)) fail('VALIDATION_ERROR', 'olderThanDays must be at least 90.', { olderThanDays: ['Must be at least 90'] });
+        const c = cleanupCandidates(olderThanDays);
+        const now = iso(Date.now());
+        for (const r of c.receipts) r.purgedAt = now;
+        const result = { olderThanDays, cutoff: iso(c.cutoff), deleted: c.receipts.length, bytes: c.receipts.reduce((n, r) => n + r.sizeBytes, 0), failed: 0 };
+        cleanups.set(key, result);
+        return json(result);
       }),
     ),
 

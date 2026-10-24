@@ -29,6 +29,7 @@ import { notifyDone, notifyError } from '@/lib/actions';
 import { $api } from '@/lib/api/client';
 import { useConfig } from '@/lib/queries';
 import { cn } from '@/lib/utils';
+import { StorageCleanup } from '@/components/settings/storage-cleanup';
 
 const TABS = ['schedule', 'policies'] as const;
 type TabId = (typeof TABS)[number];
@@ -238,6 +239,8 @@ export default function SettingsPage() {
           <BankAccount draft={current} update={update} savedNumber={activeAccount(saved)?.accountNumber ?? ''} again={again} setAgain={setAgain} />
           <div className="border-t border-line" />
           <SupportContacts draft={current} update={update} />
+          <div className="border-t border-line" />
+          <StorageCleanup />
           <Appearance />
         </TabPanel>
       </Tabs>

@@ -1,6 +1,6 @@
 'use client';
 
-import { ExternalLink, FileWarning, Maximize2, RotateCw, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArchiveX, ExternalLink, FileWarning, Maximize2, RotateCw, ZoomIn, ZoomOut } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { TransformComponent, TransformWrapper, useControls } from 'react-zoom-pan-pinch';
@@ -8,7 +8,9 @@ import { IconButton, LinkButton } from '@/components/ui/button';
 import { Notice, Skeleton } from '@/components/ui/misc';
 import { ResponsiveDialog } from '@/components/ui/overlay';
 import type { Schemas } from '@/lib/api/client';
+import { dayTime } from '@/lib/format';
 import { useReceiptUrl } from '@/lib/queries';
+import { purgedAt } from '@/lib/storage-cleanup';
 import { cn } from '@/lib/utils';
 
 const PdfReceipt = dynamic(() => import('./pdf-receipt'), { ssr: false, loading: () => <Skeleton className="h-64 w-full" /> });
@@ -50,13 +52,30 @@ function Stage({ url, pdf, rotation, height, onPdfFail }: { url: string; pdf: bo
 
 /** The real uploaded receipt (image or PDF), with zoom, rotate and full screen. Pinch also zooms. */
 export function ReceiptViewer({ purchaseId, receipt, height = 360, className }: { purchaseId: string; receipt: Receipt | null; height?: number; className?: string }) {
-  const { data, isPending, isError, refetch } = useReceiptUrl(purchaseId, receipt?.id ?? null);
+  // A receipt deleted by the storage cleanup has no file to fetch.
+  const deleted = purgedAt(receipt);
+  const { data, isPending, isError, error, refetch } = useReceiptUrl(purchaseId, deleted ? null : (receipt?.id ?? null));
   const [rotation, setRotation] = useState(0);
   const [full, setFull] = useState(false);
   const [pdfFailed, setPdfFailed] = useState(false);
 
   if (!receipt) {
     return <Notice tone="warning" icon={FileWarning} title="No receipt uploaded yet" className={className} />;
+  }
+  if (deleted) {
+    return (
+      <Notice tone="neutral" icon={ArchiveX} title="Receipt deleted after 3 months" className={className}>
+        The file was removed on {dayTime(deleted)} to save storage. The payment and review records are kept.
+      </Notice>
+    );
+  }
+  // The file itself is gone (e.g. saved by an old API version without the bytes): show the API's reason.
+  if (isError && (error as unknown as { code?: string } | null)?.code === 'NOT_FOUND') {
+    return (
+      <Notice tone="warning" icon={FileWarning} title="This receipt file isn't available" className={className}>
+        {(error as unknown as { message?: string }).message ?? 'Ask the customer to upload it again.'}
+      </Notice>
+    );
   }
   if (isError) {
     return (

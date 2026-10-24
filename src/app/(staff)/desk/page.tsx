@@ -385,7 +385,7 @@ export default function DeskPage() {
         }
       >
         {checkingOut ? (
-          <p className="text-sm text-fg-2">
+          <p className="px-6 py-5 text-sm text-fg-2">
             Their {checkingOut.plan.title} ends now{checkoutLeft > 60_000 ? `, ${span(checkoutLeft)} early` : ''}. This can&apos;t be undone.
           </p>
         ) : null}
@@ -406,7 +406,7 @@ export default function DeskPage() {
         }
       >
         {shortened ? (
-          <p className="text-sm text-fg-2">
+          <p className="px-6 py-5 text-sm text-fg-2">
             {firstName(shortened.row.customer.name)}&apos;s {shortened.row.plan.title} would be cut by {span(shortBy * 60_000)} and end at{' '}
             {time(shortened.access.expiresAt)}. Unstarted passes don&apos;t expire, so they can come back another day.
           </p>

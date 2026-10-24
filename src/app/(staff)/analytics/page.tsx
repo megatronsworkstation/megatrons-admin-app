@@ -5,6 +5,7 @@ import { BarChart3, Clock4, TrendingUp, TriangleAlert, Users, type LucideIcon } 
 import { parseAsStringLiteral, useQueryState } from 'nuqs';
 import { useMemo } from 'react';
 import { Bars, DataTable, NotEnough, RankedBars, ReportCard, TopCustomers, type BarDatum } from '@/components/analytics/charts';
+import { StorageCard } from '@/components/analytics/storage-card';
 import {
   NEEDS,
   occupancyFigures,
@@ -292,6 +293,8 @@ export default function AnalyticsPage() {
           )}
         </ReportCard>
       </div>
+
+      <StorageCard />
     </div>
   );
 }

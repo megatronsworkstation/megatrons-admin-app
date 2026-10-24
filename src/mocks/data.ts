@@ -193,7 +193,7 @@ export function buildDb(scenario: Scenario) {
     lastVerifiedPurchaseAt: null,
     hasActiveSession: false,
     pendingEmailChange: null,
-    createdAt: iso(now - (120 - i * 3) * DAY),
+    createdAt: iso(now - (220 - i * 3) * DAY),
   }));
   const user = (name: string) => db.users.find((u) => u.name === name)!;
 
@@ -287,13 +287,13 @@ export function buildDb(scenario: Scenario) {
     return s;
   }
 
-  // ---- The last 30 days, for Reports and History ----
+  // ---- The last five months: a busy recent month for Reports, and an older tail for the storage cleanup ----
   const regulars = names.filter((n) => !['Victor Okon', 'Ibrahim Sule', 'Ada Nwosu'].includes(n));
-  for (let d = 30; d >= 1; d--) {
+  for (let d = 150; d >= 1; d--) {
     const day = now - d * DAY;
     if (watWeekday(day) === 'sun') continue;
     const nine = watAt(day, 9);
-    const count = 2 + Math.floor(rand() * 5);
+    const count = d > 30 ? Math.floor(rand() * 3) : 2 + Math.floor(rand() * 5);
     for (let k = 0; k < count; k++) {
       const name = regulars[Math.floor(rand() * regulars.length)];
       const roll = rand();
