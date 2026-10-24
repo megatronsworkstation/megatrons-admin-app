@@ -394,6 +394,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/realtime/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Token for private Supabase Realtime channels
+         * @description Pass it to supabase-js as `accessToken` and join with `{ config: { private: true } }`.
+         *
+         *     Customers can read only `customer:<their id>`; staff can also read `admin:events`. Valid for an hour; fetch a new one before it expires.
+         *
+         *     Answers 501 when SUPABASE_JWT_SECRET is not configured; apps then poll instead.
+         */
+        get: operations["getRealtimeToken"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/users": {
         parameters: {
             query?: never;
@@ -1629,6 +1653,16 @@ export interface components {
              * @example 2026-10-02T09:15:00.000Z
              */
             closingAt: string;
+        };
+        RealtimeToken: {
+            /** @description HS256 JWT for supabase-js `accessToken` */
+            token: string;
+            /**
+             * Format: date-time
+             * @description ISO 8601 timestamp (UTC)
+             * @example 2026-10-02T09:15:00.000Z
+             */
+            expiresAt: string;
         };
         AdminUser: {
             /**
@@ -3265,6 +3299,53 @@ export interface operations {
             };
             /** @description Error codes: VALIDATION_ERROR */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getRealtimeToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Realtime token */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RealtimeToken"];
+                };
+            };
+            /** @description Error codes: UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: ACCOUNT_INACTIVE */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: NOT_IMPLEMENTED */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };

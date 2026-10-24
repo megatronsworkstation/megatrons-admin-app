@@ -2,9 +2,9 @@
 
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { getRealtimeToken, getSupabase, isSupabaseConfigured } from '@/lib/supabase';
 
-/** Events broadcast by the API on the `admin:events` channel. */
+/** Events broadcast by the API on the private `admin:events` channel (ids only; the app refetches). */
 export const ADMIN_EVENTS = [
   'PURCHASE_SUBMITTED',
   'RECEIPT_REPLACED',
@@ -51,20 +51,28 @@ export function RealtimeProvider({ enabled, children }: { enabled: boolean; chil
 
   useEffect(() => {
     if (!enabled || !isSupabaseConfigured) return;
-    const channel = supabase.channel('admin:events', { config: { broadcast: { ack: false } } });
-    for (const type of ADMIN_EVENTS) {
-      channel.on('broadcast', { event: type }, ({ payload }) => {
-        invalidateFor(client, type);
-        setLastUpdate(Date.now());
-        listeners.current.forEach((fn) => fn({ type, payload: payload ?? {} }));
+    let channel: ReturnType<ReturnType<typeof getSupabase>['channel']> | null = null;
+    let stopped = false;
+    // The channel is private: without a token from the API there is nothing to join, so poll.
+    void getRealtimeToken().then((token) => {
+      if (stopped) return;
+      if (!token) return setStatus('polling');
+      channel = getSupabase().channel('admin:events', { config: { private: true, broadcast: { ack: false } } });
+      for (const type of ADMIN_EVENTS) {
+        channel.on('broadcast', { event: type }, ({ payload }) => {
+          invalidateFor(client, type);
+          setLastUpdate(Date.now());
+          listeners.current.forEach((fn) => fn({ type, payload: payload ?? {} }));
+        });
+      }
+      channel.subscribe((s) => {
+        if (s === 'SUBSCRIBED') setStatus('live');
+        else if (s === 'CLOSED' || s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') setStatus('polling');
       });
-    }
-    channel.subscribe((s) => {
-      if (s === 'SUBSCRIBED') setStatus('live');
-      else if (s === 'CLOSED' || s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') setStatus('polling');
     });
     return () => {
-      supabase.removeChannel(channel);
+      stopped = true;
+      if (channel) void getSupabase().removeChannel(channel);
     };
   }, [enabled, client]);
 
