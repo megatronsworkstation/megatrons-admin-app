@@ -1,13 +1,8 @@
 import { withSerwist } from '@serwist/turbopack';
 import type { NextConfig } from 'next';
+import { apiBaseUrl } from './src/lib/api-base';
 
-let rawUrl = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-
-rawUrl = rawUrl.trim().replace(/\/+$/, '');
-if (!rawUrl.startsWith('http://') && !rawUrl.startsWith('https://')) {
-  rawUrl = `https://${rawUrl}`;
-}
-const API_BASE_URL = rawUrl;
+const API_BASE_URL = apiBaseUrl();
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,

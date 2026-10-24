@@ -8,8 +8,12 @@ export function useMe() {
 }
 
 export async function signInWithGoogle(returnPath: string) {
+  // This browser keeps a secret for the sign-in to come back to (src/lib/handover.ts).
+  const start = await fetch('/auth/handover', { method: 'POST' });
+  if (!start.ok) throw new Error(`Couldn't start sign-in (HTTP ${start.status})`);
+  const { challenge } = (await start.json()) as { challenge: string };
   const { data, error } = await api.GET('/v1/auth/oauth/{provider}/url', {
-    params: { path: { provider: 'google' }, query: { intent: 'LOGIN', returnPath: `${window.location.origin}${returnPath}` } },
+    params: { path: { provider: 'google' }, query: { intent: 'LOGIN', returnPath: `${window.location.origin}${returnPath}`, handoverChallenge: challenge } },
   });
   if (error || !data) throw error ?? new Error('No sign-in URL');
   window.location.href = data.url;

@@ -14,6 +14,7 @@ const ERRORS: Record<string, string> = {
   unauthorized: "That Google account isn't on the staff list. Ask a manager to add you.",
   invalid_state: 'Sign-in took too long. Try again.',
   missing_token: 'Sign-in didn’t finish. Try again.',
+  handover_failed: "That sign-in didn't start in this browser, or it took too long. Sign in again.",
   oauth_not_configured: "Google sign-in isn't set up on the server yet.",
   token_exchange_failed: "Google didn't confirm the sign-in. Try again.",
 };

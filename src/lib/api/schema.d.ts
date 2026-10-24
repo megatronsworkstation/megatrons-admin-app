@@ -70,7 +70,7 @@ export interface paths {
         };
         /**
          * Start Google sign-in
-         * @description Generates Google OAuth URL with state and PKCE.
+         * @description Generates the Google OAuth URL with state and PKCE. `handoverChallenge` is required: the sign-in ends with a one-time code that only the verifier behind it can exchange (POST /v1/auth/handover).
          */
         get: operations["getOAuthURL"];
         put?: never;
@@ -110,11 +110,33 @@ export interface paths {
         };
         /**
          * OAuth redirect target (Google)
-         * @description Handles the Google OAuth callback.
+         * @description Handles the Google OAuth callback and redirects to `<app>/auth/callback?code=<one-time code>&returnPath=…`. No session token is put in any URL; the app exchanges the code at POST /v1/auth/handover. Errors redirect to the app’s sign-in page with `error`.
          */
         get: operations["completeOAuth"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange a sign-in handover code for a session (app servers)
+         * @description After Google sign-in the browser lands on `<app>/auth/callback?code=…&returnPath=…`. The app’s server posts that `code` with the `verifier` whose base64url(SHA-256) it sent as `handoverChallenge` to getOAuthURL, and sets the returned token as its own session cookie.
+         *
+         *     A code works once, for two minutes, with that verifier only (five wrong tries burn it), and only while the user is active. Every failure is the same 400 AUTH_CHALLENGE_INVALID. No cookie is set; call it server-side, without an Origin header.
+         */
+        post: operations["exchangeAuthHandover"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1303,6 +1325,16 @@ export interface components {
             };
             requestId: string;
         };
+        HandoverResult: {
+            /** @description Session token; set it as the app’s session cookie */
+            token: string;
+            /**
+             * Format: date-time
+             * @description ISO 8601 timestamp (UTC)
+             * @example 2026-10-02T09:15:00.000Z
+             */
+            expiresAt: string;
+        };
         Me: {
             /**
              * Format: uuid
@@ -2262,9 +2294,11 @@ export interface operations {
     };
     getOAuthURL: {
         parameters: {
-            query?: {
+            query: {
                 intent?: "LOGIN" | "LINK";
                 returnPath?: string;
+                /** @description base64url(SHA-256(verifier)). The app makes the verifier (32 random bytes, base64url), keeps it in an httpOnly cookie on its own origin, and later exchanges the handover code with it. */
+                handoverChallenge: string;
             };
             header?: never;
             path: {
@@ -2392,6 +2426,62 @@ export interface operations {
             };
             /** @description Error codes: VALIDATION_ERROR */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    exchangeAuthHandover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The `code` from /auth/callback */
+                    code: string;
+                    /** @description The verifier behind handoverChallenge */
+                    verifier: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Session created */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverResult"];
+                };
+            };
+            /** @description Error codes: AUTH_CHALLENGE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: RATE_LIMITED */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

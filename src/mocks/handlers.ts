@@ -344,10 +344,10 @@ export function createHandlers(scenario: Scenario) {
     http.get(
       `${V}/auth/oauth/:provider/url`,
       api(({ request }) => {
-        // Skip Google: go straight to the app's callback with a mock session token.
-        const target = new URL(q(request).get('returnPath') ?? '/auth/callback', location.origin);
-        target.searchParams.set('token', 'mock-session-token');
-        return json({ url: target.toString() });
+        // Skip Google and the code handover: the mock needs no session, so go straight to the page.
+        const target = new URL(q(request).get('returnPath') ?? '/desk', location.origin);
+        const page = target.pathname === '/auth/callback' ? (target.searchParams.get('returnPath') ?? '/desk') : target.pathname + target.search;
+        return json({ url: new URL(page, location.origin).toString() });
       }),
     ),
 
