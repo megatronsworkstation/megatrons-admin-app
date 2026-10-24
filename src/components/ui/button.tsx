@@ -1,49 +1,90 @@
-import * as React from 'react';
-import { cn } from '@/lib/utils';
+'use client';
 
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'success' | 'outline';
-  size?: 'sm' | 'md' | 'lg' | 'icon';
-  loading?: boolean;
+import { Loader2, type LucideIcon } from 'lucide-react';
+import {
+  Button as AriaButton,
+  Link as AriaLink,
+  type ButtonProps as AriaButtonProps,
+  type LinkProps as AriaLinkProps,
+} from 'react-aria-components';
+import { tv, type VariantProps } from 'tailwind-variants';
+
+export const button = tv({
+  base: [
+    'relative inline-flex shrink-0 cursor-default select-none items-center justify-center gap-2 whitespace-nowrap rounded-[10px] font-semibold outline-none',
+    'transition-[background-color,color,transform,opacity] duration-150',
+    'data-focus-visible:ring-2 data-focus-visible:ring-accent data-focus-visible:ring-offset-2 data-focus-visible:ring-offset-bg',
+    'data-pressed:scale-[0.98] data-disabled:opacity-45',
+  ],
+  variants: {
+    variant: {
+      primary: 'bg-accent text-on-accent data-hovered:brightness-105',
+      secondary: 'border border-line bg-surface-2 text-fg data-hovered:bg-surface-3',
+      ghost: 'text-fg-2 data-hovered:bg-surface-2 data-hovered:text-fg',
+      danger: 'text-danger data-hovered:bg-danger-soft',
+      'danger-soft': 'bg-danger-soft text-danger data-hovered:brightness-110',
+      'danger-solid': 'bg-danger-solid text-white data-hovered:brightness-110',
+    },
+    size: {
+      sm: 'h-8 px-3 text-[13px] touch:h-10',
+      md: 'h-10 px-3.5 text-sm touch:h-11',
+      lg: 'h-12 px-5 text-base',
+    },
+    block: { true: 'w-full' },
+  },
+  defaultVariants: { variant: 'secondary', size: 'md' },
+});
+
+type Variants = VariantProps<typeof button>;
+
+interface CommonProps extends Variants {
+  icon?: LucideIcon;
+  className?: string;
+  children?: React.ReactNode;
 }
 
-export function Button({
-  className,
-  variant = 'primary',
-  size = 'md',
-  loading,
-  children,
-  disabled,
-  ...props
-}: ButtonProps) {
+export function Button({ icon: Icon, variant, size, block, className, children, isPending, ...props }: Omit<AriaButtonProps, 'className' | 'children'> & CommonProps) {
   return (
-    <button
-      className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-md font-medium transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#0f1117] disabled:opacity-50 disabled:cursor-not-allowed',
-        {
-          'bg-orange-500 hover:bg-orange-600 text-white focus:ring-orange-500': variant === 'primary',
-          'bg-slate-700 hover:bg-slate-600 text-slate-200 focus:ring-slate-500': variant === 'secondary',
-          'bg-transparent hover:bg-slate-800 text-slate-400 hover:text-slate-200': variant === 'ghost',
-          'bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30 focus:ring-red-500': variant === 'danger',
-          'bg-green-500/20 hover:bg-green-500/30 text-green-400 border border-green-500/30 focus:ring-green-500': variant === 'success',
-          'border border-slate-600 hover:border-orange-500 text-slate-300 hover:text-orange-400 bg-transparent': variant === 'outline',
-          'text-xs px-2.5 py-1.5 h-7': size === 'sm',
-          'text-sm px-4 py-2 h-9': size === 'md',
-          'text-base px-6 py-3 h-11': size === 'lg',
-          'h-8 w-8 p-0': size === 'icon',
-        },
-        className
-      )}
-      disabled={disabled || loading}
-      {...props}
-    >
-      {loading && (
-        <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-        </svg>
-      )}
+    <AriaButton {...props} isPending={isPending} className={button({ variant, size, block, className })}>
+      {isPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : Icon ? <Icon className="size-4" aria-hidden /> : null}
       {children}
-    </button>
+    </AriaButton>
+  );
+}
+
+export function LinkButton({ icon: Icon, variant, size, block, className, children, ...props }: Omit<AriaLinkProps, 'className' | 'children'> & CommonProps) {
+  return (
+    <AriaLink {...props} className={button({ variant, size, block, className })}>
+      {Icon ? <Icon className="size-4" aria-hidden /> : null}
+      {children}
+    </AriaLink>
+  );
+}
+
+export const iconButton = tv({
+  base: [
+    'inline-flex shrink-0 cursor-default items-center justify-center rounded-[10px] text-fg-2 outline-none transition-colors',
+    'data-hovered:bg-surface-2 data-hovered:text-fg data-pressed:bg-surface-3',
+    'data-focus-visible:ring-2 data-focus-visible:ring-accent data-disabled:opacity-40',
+  ],
+  variants: {
+    outlined: { true: 'border border-line bg-surface-2' },
+    size: { sm: 'size-8 touch:size-11', md: 'size-9 touch:size-11', lg: 'size-12' },
+  },
+  defaultVariants: { size: 'md' },
+});
+
+export function IconButton({
+  icon: Icon,
+  label,
+  outlined,
+  size,
+  className,
+  ...props
+}: Omit<AriaButtonProps, 'className' | 'children'> & { icon: LucideIcon; label: string; outlined?: boolean; size?: 'sm' | 'md' | 'lg'; className?: string }) {
+  return (
+    <AriaButton {...props} aria-label={label} className={iconButton({ outlined, size, className })}>
+      <Icon className={size === 'lg' ? 'size-5' : 'size-[18px]'} aria-hidden />
+    </AriaButton>
   );
 }

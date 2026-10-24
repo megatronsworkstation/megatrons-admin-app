@@ -1,70 +1,207 @@
 @import 'tailwindcss';
 
-:root {
-  --background: #0f1117;
-  --foreground: #e2e8f0;
-  --card: #1a1f2e;
-  --card-foreground: #e2e8f0;
-  --border: #2d3748;
-  --input: #2d3748;
-  --primary: #f97316;
-  --primary-foreground: #ffffff;
-  --secondary: #1e293b;
-  --secondary-foreground: #94a3b8;
-  --muted: #1e293b;
-  --muted-foreground: #64748b;
-  --accent: #f97316;
-  --accent-foreground: #ffffff;
-  --destructive: #ef4444;
-  --destructive-foreground: #ffffff;
-  --ring: #f97316;
-  --radius: 0.5rem;
-  --sidebar-width: 220px;
-  --sidebar-collapsed-width: 64px;
+/* Input-type variants: the shell switches on how the device is used, not only on width. */
+@custom-variant touch (@media (pointer: coarse));
+@custom-variant fine (@media (pointer: fine));
+@custom-variant standalone (@media (display-mode: standalone));
+
+/* Brand (default) — Megatron's Workstation greens and lime, from megatronsworkstation.com */
+:root,
+[data-theme='brand'] {
+  color-scheme: dark;
+  --bg: #00140c;
+  --surface: #001e12;
+  --surface-2: #002b1a;
+  --surface-3: #063a25;
+  --line: #0b3624;
+  --line-strong: #15503a;
+  --fg: #f3ffeb;
+  --fg-2: #b2c8b6;
+  --fg-3: #7a9483;
+  --accent: #aaff7e;
+  --on-accent: #001e12;
+  --accent-fg: #aaff7e;
+  --accent-soft: #aaff7e1c;
+  --success: #aaff7e;
+  --success-soft: #aaff7e1c;
+  --warning: #ffb86b;
+  --warning-soft: #ffb86b1f;
+  --danger: #ff8a80;
+  --danger-soft: #ff8a801f;
+  --danger-solid: #e5484d;
+  --info: #8ccbff;
+  --info-soft: #8ccbff1f;
+  --overlay: #000a06b3;
 }
 
-* {
-  border-color: var(--border);
-  box-sizing: border-box;
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0a0b0a;
+  --surface: #121412;
+  --surface-2: #1a1c1a;
+  --surface-3: #252825;
+  --line: #222522;
+  --line-strong: #323632;
+  --fg: #f2f4f0;
+  --fg-2: #a3a9a1;
+  --fg-3: #737a71;
+  --accent: #aaff7e;
+  --on-accent: #001e12;
+  --accent-fg: #aaff7e;
+  --accent-soft: #aaff7e17;
+  --success: #aaff7e;
+  --success-soft: #aaff7e17;
+  --warning: #ffb86b;
+  --warning-soft: #ffb86b1a;
+  --danger: #ff8a80;
+  --danger-soft: #ff8a801a;
+  --danger-solid: #e5484d;
+  --info: #8ccbff;
+  --info-soft: #8ccbff1a;
+  --overlay: #000000b3;
 }
 
-body {
-  background-color: var(--background);
-  color: var(--foreground);
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  overflow: hidden;
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f5f8f2;
+  --surface: #ffffff;
+  --surface-2: #eef4ea;
+  --surface-3: #e1ebdc;
+  --line: #dce6d5;
+  --line-strong: #c3d2ba;
+  --fg: #001e12;
+  --fg-2: #3b5245;
+  --fg-3: #6a7f71;
+  --accent: #aaff7e;
+  --on-accent: #001e12;
+  --accent-fg: #1f7a35;
+  --accent-soft: #e8ffd8;
+  --success: #1f7a35;
+  --success-soft: #e8ffd8;
+  --warning: #b45309;
+  --warning-soft: #fff1e0;
+  --danger: #b91c1c;
+  --danger-soft: #fdecec;
+  --danger-solid: #dc2626;
+  --info: #1d4ed8;
+  --info-soft: #e8f0ff;
+  --overlay: #001e1259;
 }
 
-/* Scrollbar styling */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: var(--background);
-}
-::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--muted-foreground);
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-fg-3: var(--fg-3);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-solid: var(--danger-solid);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-overlay: var(--overlay);
+
+  --animate-fade-in: fade-in 160ms ease-out;
+  --animate-fade-out: fade-out 120ms ease-in forwards;
+  --animate-pop-in: pop-in 180ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  --animate-pop-out: pop-out 120ms ease-in forwards;
+  --animate-sheet-up: sheet-up 280ms cubic-bezier(0.32, 0.72, 0, 1);
+  --animate-sheet-down: sheet-down 200ms ease-in forwards;
+  --animate-panel-in: panel-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1);
+
+  --font-sans: var(--font-outfit), system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-outfit), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
-/* Pulse animation for expiring timers */
-@keyframes pulse-red {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
-}
-.animate-pulse-red {
-  animation: pulse-red 1s ease-in-out infinite;
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+
+  button,
+  [role='button'],
+  a {
+    touch-action: manipulation;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
 }
 
-/* Countdown amber */
-@keyframes pulse-amber {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4); }
-  50% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
+@keyframes fade-in {
+  from { opacity: 0; }
 }
-.pulse-amber {
-  animation: pulse-amber 2s ease-in-out infinite;
+@keyframes fade-out {
+  to { opacity: 0; }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+}
+@keyframes pop-out {
+  to { opacity: 0; transform: translateY(6px) scale(0.98); }
+}
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+}
+@keyframes sheet-down {
+  to { transform: translateY(100%); }
+}
+@keyframes panel-in {
+  from { opacity: 0; transform: translateX(16px); }
+}
+
+/* Screen changes: the old screen fades out, the new one fades in and rises slightly. */
+::view-transition-old(.screen-out) {
+  animation: 120ms ease-in both fade-out;
+}
+::view-transition-new(.screen-in) {
+  animation: 200ms cubic-bezier(0.2, 0.9, 0.3, 1) 60ms both screen-rise;
+}
+@keyframes screen-rise {
+  from { opacity: 0; translate: 0 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -1,0 +1,328 @@
+'use client';
+
+import { useQueryClient } from '@tanstack/react-query';
+import { Banknote, Check, Copy, CreditCard, Info, Landmark, LogIn, UserPlus } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Radio, RadioGroup } from 'react-aria-components';
+import { toast } from 'sonner';
+import { Avatar } from '@/components/ui/avatar';
+import { Button, IconButton } from '@/components/ui/button';
+import { NairaField, TextField } from '@/components/ui/field';
+import { DetailRow, DetailRows, Notice, Skeleton } from '@/components/ui/misc';
+import { ResponsiveDialog } from '@/components/ui/overlay';
+import { Segmented } from '@/components/ui/segmented';
+import { notifyDone, notifyError } from '@/lib/actions';
+import { $api, api, type Schemas } from '@/lib/api/client';
+import { firstName, maskPhone, naira, normalisePhone } from '@/lib/format';
+import { useConfig, useCustomer } from '@/lib/queries';
+import { createDeskSale, DESK_SALES_ENABLED, type DeskPaymentMethod } from '@/lib/sales';
+import { useCustomerParam, useSellParam } from '@/lib/ui-state';
+import { cn } from '@/lib/utils';
+
+type Plan = Schemas['AdminPlan'];
+
+function StepLabel({ n, children, hint }: { n: number; children: React.ReactNode; hint?: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="flex size-5 items-center justify-center rounded-full bg-surface-3 text-[11px] font-bold text-fg-2">{n}</span>
+      <span className="text-[13px] font-semibold text-fg-2">{children}</span>
+      {hint ? <span className="ml-auto text-xs text-fg-3">{hint}</span> : null}
+    </div>
+  );
+}
+
+function planMeta(p: Plan) {
+  if (p.durationUnit === 'HOURS') return `${p.durationValue} hour${p.durationValue > 1 ? 's' : ''} · starts at check-in`;
+  return `${p.durationValue} visit day${p.durationValue > 1 ? 's' : ''}`;
+}
+
+/** Quick cash amounts: exact, then the next round notes above it. */
+function quickAmounts(due: number) {
+  const steps = [1000, 5000, 10000, 20000, 50000];
+  const out = new Set<number>([due]);
+  for (const s of steps) {
+    const up = Math.ceil(due / s) * s;
+    if (up > due) out.add(up);
+    if (out.size >= 4) break;
+  }
+  return [...out];
+}
+
+function useSellForm({ onClose }: { onClose: () => void }) {
+  const client = useQueryClient();
+  const [customerParam] = useCustomerParam();
+  const preselected = useCustomer(customerParam).data;
+  const [phone, setPhone] = useState('');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  // Starts as the customer whose panel is open (if any) until staff pick or clear one.
+  const [chosen, setPicked] = useState<Schemas['AdminUser'] | null | undefined>(undefined);
+  const picked = chosen === undefined ? (preselected ?? null) : chosen;
+  const [planId, setPlanId] = useState<string | null>(null);
+  const [method, setMethod] = useState<DeskPaymentMethod>('CASH');
+  const [received, setReceived] = useState<number>(NaN);
+  const [txn, setTxn] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const e164 = normalisePhone(phone);
+  const lookup = $api.useQuery('get', '/v1/admin/users', { params: { query: { search: phone.replace(/\D/g, '').slice(-10), role: 'USER', limit: 3 } } }, { enabled: !picked && phone.replace(/\D/g, '').length >= 7 });
+  const match = lookup.data?.items[0];
+  const plans = $api.useQuery('get', '/v1/admin/plans', { params: { query: { status: 'ACTIVE', limit: 50 } } });
+  const sorted = useMemo(
+    () => [...(plans.data?.items ?? [])].sort((a, b) => (a.durationUnit === b.durationUnit ? a.priceKobo - b.priceKobo : a.durationUnit === 'HOURS' ? -1 : 1)),
+    [plans.data],
+  );
+  const plan = sorted.find((p) => p.id === planId) ?? null;
+  const destination = useConfig().data?.paymentDestinations.find((d) => d.active);
+
+  const due = plan?.priceKobo ?? 0;
+  const receivedKobo = Number.isFinite(received) ? Math.round(received * 100) : 0;
+  const change = receivedKobo - due;
+  const customerName = picked ? (picked.name ?? picked.email) : name.trim();
+  // The API needs an email to create an account (it's also how they sign in to the app).
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const newCustomerReady = !picked && !!e164 && name.trim().length >= 2 && emailValid;
+  const paymentReady = method === 'CASH' ? receivedKobo >= due && due > 0 : txn.trim().length >= 4;
+  const ready = (!!picked || newCustomerReady) && !!plan && paymentReady;
+
+  async function ensureCustomer(): Promise<Schemas['AdminUser']> {
+    if (picked) return picked;
+    const { data, error } = await api.POST('/v1/admin/users', {
+      body: { name: name.trim(), email: email.trim(), phone: e164!, sendInvitation: true },
+    });
+    if (error || !data) throw error;
+    client.invalidateQueries({ predicate: (q) => String(q.queryKey[1]).startsWith('/v1/admin/users') });
+    setPicked(data);
+    return data;
+  }
+
+  async function saveCustomerOnly() {
+    setSaving(true);
+    try {
+      const c = await ensureCustomer();
+      notifyDone(`${firstName(c.name)} is saved`, 'They can buy a pass in the app, or here once desk sales are on.');
+    } catch (e) {
+      notifyError("Couldn't save the customer", e as never);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function sell(checkIn: boolean) {
+    if (!plan) return;
+    setSaving(true);
+    try {
+      const c = await ensureCustomer();
+      await createDeskSale({
+        userId: c.id,
+        planId: plan.id,
+        paymentMethod: method,
+        amountReceivedKobo: method === 'CASH' ? receivedKobo : due,
+        transactionReference: method === 'CASH' ? undefined : txn.trim(),
+        checkIn,
+      });
+      client.invalidateQueries({ predicate: (q) => String(q.queryKey[1]).startsWith('/v1/admin/') });
+      notifyDone(checkIn ? `${firstName(c.name)} is checked in` : `Sold ${plan.title} to ${firstName(c.name)}`, method === 'CASH' && change > 0 ? `Give ${naira(change)} change` : undefined);
+      onClose();
+    } catch (e) {
+      notifyError("Couldn't complete the sale", e as never);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const amountLabel = method === 'CASH' ? `Take ${naira(due)}` : `Confirm ${naira(due)}`;
+
+  return {
+    body: (
+      <div className="space-y-6 px-6 py-5">
+        <section className="space-y-2.5">
+          <StepLabel n={1} hint="Phone first — we'll find them">Customer</StepLabel>
+          {picked ? (
+            <div className="flex h-12 items-center gap-3 rounded-xl bg-accent-soft pl-3 pr-2">
+              <Avatar name={picked.name ?? picked.email} size="sm" />
+              <p className="min-w-0 flex-1 truncate text-sm">
+                <span className="font-semibold">{picked.name ?? picked.email}</span> <span className="text-fg-2">{maskPhone(picked.phone)}</span>
+              </p>
+              <Button size="sm" variant="ghost" onPress={() => setPicked(null)}>
+                Change
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              <div className="grid gap-2.5 sm:grid-cols-[minmax(0,240px)_1fr]">
+                <TextField aria-label="Phone" type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={setPhone} placeholder="0803 555 4521" autoFocus />
+                {match ? (
+                  <div className="flex min-h-11 items-center gap-2.5 rounded-[10px] bg-accent-soft pl-2.5 pr-1.5">
+                    <Avatar name={match.name ?? match.email} size="xs" />
+                    <p className="min-w-0 flex-1 truncate text-[13px]">
+                      <span className="font-semibold">{match.name ?? match.email}</span> <span className="text-fg-2">has this number</span>
+                    </p>
+                    <Button size="sm" variant="primary" icon={Check} onPress={() => setPicked(match)}>
+                      Use
+                    </Button>
+                  </div>
+                ) : (
+                  <TextField aria-label="Name" value={name} onChange={setName} placeholder="Full name" autoComplete="off" />
+                )}
+              </div>
+              {!match ? <TextField aria-label="Email" type="email" inputMode="email" value={email} onChange={setEmail} placeholder="Email — for their account, receipts and app sign-in" /> : null}
+              {phone && !e164 && phone.replace(/\D/g, '').length >= 10 ? <p className="text-xs text-danger">That doesn&apos;t look like a Nigerian phone number.</p> : null}
+            </div>
+          )}
+        </section>
+
+        <section className="space-y-2.5">
+          <StepLabel n={2}>Pass</StepLabel>
+          {plans.isPending ? (
+            <Skeleton className="h-28 w-full" />
+          ) : (
+            <RadioGroup aria-label="Pass" value={planId} onChange={setPlanId} className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
+              {sorted.map((p) => (
+                <Radio
+                  key={p.id}
+                  value={p.id}
+                  className={cn(
+                    'relative flex cursor-default flex-col gap-1 rounded-[14px] border p-3.5 outline-none transition-colors',
+                    'border-line bg-surface-2 data-hovered:border-line-strong data-focus-visible:ring-2 data-focus-visible:ring-accent',
+                    'data-selected:border-2 data-selected:border-accent data-selected:bg-accent-soft',
+                  )}
+                >
+                  {({ isSelected }) => (
+                    <>
+                      {isSelected ? (
+                        <span className="absolute right-2.5 top-2.5 flex size-5 items-center justify-center rounded-full bg-accent">
+                          <Check className="size-3.5 text-on-accent" aria-hidden />
+                        </span>
+                      ) : null}
+                      <span className="pr-6 text-sm font-semibold">{p.title}</span>
+                      <span className="font-display text-xl font-semibold">{naira(p.priceKobo)}</span>
+                      <span className="text-xs text-fg-3">{planMeta(p)}</span>
+                    </>
+                  )}
+                </Radio>
+              ))}
+            </RadioGroup>
+          )}
+        </section>
+
+        <section className="space-y-3">
+          <StepLabel n={3}>Payment</StepLabel>
+          <Segmented
+            label="Payment method"
+            value={method}
+            onChange={setMethod}
+            options={[
+              { id: 'CASH', label: 'Cash', icon: Banknote },
+              { id: 'TRANSFER', label: 'Transfer to us', icon: Landmark },
+              { id: 'POS', label: 'POS card', icon: CreditCard },
+            ]}
+          />
+          {method === 'CASH' ? (
+            <div className="flex flex-wrap items-end gap-3">
+              <NairaField label="Amount received" value={received} onChange={setReceived} className="w-48" />
+              <div className="flex flex-wrap gap-2 pb-1">
+                {due > 0
+                  ? quickAmounts(due).map((a, i) => (
+                      <Button key={a} size="sm" className="rounded-full" onPress={() => setReceived(a / 100)}>
+                        {i === 0 ? 'Exact' : naira(a)}
+                      </Button>
+                    ))
+                  : null}
+              </div>
+              <div className="ml-auto text-right">
+                <p className="text-xs text-fg-3">Change to give</p>
+                <p className={cn('font-display text-[26px] font-semibold', change < 0 ? 'text-danger' : 'text-accent-fg')}>
+                  {due && receivedKobo ? (change < 0 ? `${naira(-change)} short` : naira(change)) : '—'}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2">
+              {method === 'TRANSFER' && destination ? (
+                <DetailRows>
+                  <DetailRow label="Bank">{destination.bankName}</DetailRow>
+                  <DetailRow
+                    label="Account"
+                    action={
+                      <IconButton
+                        icon={Copy}
+                        label="Copy account number"
+                        size="sm"
+                        onPress={async () => {
+                          await navigator.clipboard.writeText(destination.accountNumber);
+                          toast('Account number copied', { duration: 1500 });
+                        }}
+                      />
+                    }
+                  >
+                    {destination.accountNumber}
+                  </DetailRow>
+                  <DetailRow label="Name">{destination.accountName}</DetailRow>
+                  <DetailRow label="Amount">{plan ? naira(due) : '—'}</DetailRow>
+                </DetailRows>
+              ) : null}
+              <TextField
+                label={method === 'TRANSFER' ? 'Bank transaction ID (once it arrives)' : 'POS transaction reference'}
+                value={txn}
+                onChange={setTxn}
+                mono
+                placeholder={method === 'TRANSFER' ? 'Paste from your bank app' : 'From the POS slip'}
+              />
+            </div>
+          )}
+        </section>
+      </div>
+    ),
+    footer: (
+      <div className="flex flex-col gap-3 md:flex-row md:items-center">
+        {!DESK_SALES_ENABLED ? (
+          <Notice tone="neutral" icon={Info} title="Taking payment here needs an API update" className="py-2.5 md:flex-1">
+            You can save a new customer now. To sell, ask them to buy in the app for now.
+          </Notice>
+        ) : (
+          <div className="min-w-0 md:flex-1">
+            <p className="truncate text-sm font-semibold">{plan && customerName ? `${plan.title} for ${customerName}` : 'Pick a customer and a pass'}</p>
+            <p className="text-xs text-fg-3">{method === 'CASH' ? 'Cash' : method === 'POS' ? 'POS card' : 'Bank transfer'}{plan ? ` · ${naira(due)}` : ''}</p>
+          </div>
+        )}
+        <div className="flex gap-2 max-md:[&>*]:flex-1">
+          {!picked && newCustomerReady && !DESK_SALES_ENABLED ? (
+            <Button icon={UserPlus} isPending={saving} onPress={saveCustomerOnly}>
+              Save customer
+            </Button>
+          ) : null}
+          {DESK_SALES_ENABLED ? (
+            <Button isDisabled={!ready || saving} onPress={() => sell(false)}>
+              Sell only
+            </Button>
+          ) : null}
+          <Button variant="primary" icon={LogIn} isDisabled={!DESK_SALES_ENABLED || !ready} isPending={saving && DESK_SALES_ENABLED} onPress={() => sell(true)}>
+            {amountLabel} & check in
+          </Button>
+        </div>
+      </div>
+    ),
+  };
+}
+
+function SellContent({ onClose }: { onClose: () => void }) {
+  const { body, footer } = useSellForm({ onClose });
+  return (
+    <>
+      <div className="min-h-0 flex-1 overflow-y-auto">{body}</div>
+      <div className="border-t border-line px-6 py-3.5 pb-[max(14px,env(safe-area-inset-bottom))]">{footer}</div>
+    </>
+  );
+}
+
+/** Sell a pass at the desk: phone, pass, payment, then one tap. */
+export function SellDialog() {
+  const [open, setOpen] = useSellParam();
+  const close = () => setOpen(false);
+  return (
+    <ResponsiveDialog isOpen={open} onOpenChange={(o) => (o ? setOpen(true) : close())} title="Sell a pass" description="Phone, pass, payment — then one tap." width={820}>
+      <div className="flex min-h-0 flex-col">{open ? <SellContent onClose={close} /> : null}</div>
+    </ResponsiveDialog>
+  );
+}
