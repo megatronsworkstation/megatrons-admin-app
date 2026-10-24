@@ -442,7 +442,9 @@ function StateBody({ model, customer }: { model: PanelModel; customer: Customer 
             {state.purchase.rejectionReason ? `“${state.purchase.rejectionReason}”. ` : ''}
             {state.purchase.reviewedAt ? `${dayTime(state.purchase.reviewedAt)}.` : ''}
           </Notice>
-          <p className="text-xs text-fg-3">A rejected order can&apos;t take a new receipt, so they need a new purchase.</p>
+          <p className="text-xs text-fg-3">
+            They can send a new receipt for this order from the customer app. It comes back to Payments as Pending Review.
+          </p>
         </>
       );
       footer = sellAction();
