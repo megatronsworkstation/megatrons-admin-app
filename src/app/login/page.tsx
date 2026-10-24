@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/misc';
 import { Logo } from '@/components/brand/logo';
 import { signInWithGoogle, useMe } from '@/lib/auth';
+import { safeReturnPath } from '@/lib/return-path';
 
 const ERRORS: Record<string, string> = {
   not_admin: "That Google account isn't on the staff list. Ask a manager to add you.",
@@ -17,9 +18,6 @@ const ERRORS: Record<string, string> = {
   token_exchange_failed: "Google didn't confirm the sign-in. Try again.",
 };
 
-function safePath(raw: string | null) {
-  return raw && raw.startsWith('/') && !raw.startsWith('//') ? raw : '/desk';
-}
 
 function LoginCard() {
   const params = useSearchParams();
@@ -28,7 +26,7 @@ function LoginCard() {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const errorCode = params.get('error');
-  const returnTo = safePath(params.get('redirectTo'));
+  const returnTo = safeReturnPath(params.get('redirectTo'));
 
   useEffect(() => {
     if (me.data?.role === 'ADMIN' && !errorCode) router.replace(returnTo);

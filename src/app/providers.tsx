@@ -70,8 +70,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <I18nProvider locale="en-NG">{mocksReady ? children : null}</I18nProvider>
         {MockApi && <MockApi onReady={onMocksReady} />}
       </RouterProvider>
+      {/* Top centre, so a toast never covers a dialog's or sheet's buttons, or the phone tab bar. */}
       <Toaster
-        position="bottom-right"
+        position="top-center"
         swipeDirections={[]}
         visibleToasts={4}
         gap={10}
@@ -83,7 +84,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
             cancelButton: '!bg-transparent !text-fg-2',
           },
         }}
-        mobileOffset={{ bottom: 'calc(env(safe-area-inset-bottom) + 92px)' }}
+        mobileOffset={{ top: 'calc(env(safe-area-inset-top) + 12px)' }}
       />
     </NuqsAdapter>
     </SerwistProvider>

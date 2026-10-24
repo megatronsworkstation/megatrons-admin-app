@@ -28,9 +28,8 @@ const MESSAGES: Partial<Record<ErrorCode, string>> = {
 export function describeError(error: ApiFailure): string {
   if (!error) return 'Something went wrong. Try again.';
   if (error instanceof Error) {
-    return navigator.onLine === false
-      ? "You're offline. Nothing was saved."
-      : "Couldn't reach the server. Nothing was saved. Try again.";
+    // Offline means the request never left. Otherwise it may have arrived, so don't promise it didn't.
+    return navigator.onLine === false ? "You're offline. Nothing was saved." : "Couldn't reach the server. Check the connection and try again.";
   }
   if (error.code && MESSAGES[error.code]) return MESSAGES[error.code]!;
   return error.message || 'Something went wrong. Try again.';

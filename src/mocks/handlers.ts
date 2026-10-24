@@ -50,6 +50,8 @@ function fail(code: Code, message: string, fieldErrors?: Record<string, string[]
 }
 
 let db: MockDb;
+/** Desk sales by Idempotency-Key, for replaying retries. */
+const sales = new Map<string, { body: string; result: unknown }>();
 
 /** Wraps a resolver: realistic latency, up-to-date clocks, and API-shaped errors. */
 function api(resolver: HttpResponseResolver<Record<string, string>, never>): HttpResponseResolver<Record<string, string>, never> {
@@ -228,7 +230,8 @@ function activate(p: Purchase, acknowledgedMinutes?: number) {
   if (activeSessionOf(u.id)) fail('USER_HAS_ACTIVE_SESSION', 'Customer already has an active session.');
   if (p.plan.durationUnit === 'HOURS') {
     const access = hourlyAccess(p);
-    if (access.shortened && (db.config.lateHourlyPolicy !== 'ALLOW_SHORTENED_WITH_ACK' || acknowledgedMinutes !== access.grantedMinutes)) {
+    const acknowledged = acknowledgedMinutes != null && acknowledgedMinutes >= access.grantedMinutes && acknowledgedMinutes <= access.grantedMinutes + 5;
+    if (access.shortened && (db.config.lateHourlyPolicy !== 'ALLOW_SHORTENED_WITH_ACK' || !acknowledged)) {
       fail('INSUFFICIENT_TIME_BEFORE_CLOSING', 'Acknowledge the shortened access time.', undefined, { grantedMinutes: access.grantedMinutes });
     }
   }
@@ -700,7 +703,15 @@ export function createHandlers(scenario: Scenario) {
     http.post(
       `${V}/admin/sales`,
       api(async ({ request }) => {
-        const b = await body<{ userId: string; planId: string; paymentMethod: 'CASH' | 'TRANSFER' | 'POS'; amountReceivedKobo: number; transactionReference?: string; checkIn: boolean }>(request);
+        const raw = await request.clone().text();
+        const b = await body<{ userId: string; planId: string; paymentMethod: 'CASH' | 'TRANSFER' | 'POS'; amountReceivedKobo: number; transactionReference?: string; checkIn: boolean; acknowledgedShortenedMinutes?: number }>(request);
+        // Like the API: the same key replays the first answer; the same key with other details is refused.
+        const key = request.headers.get('Idempotency-Key') ?? '';
+        const seen = sales.get(key);
+        if (seen) {
+          if (seen.body !== raw) fail('IDEMPOTENCY_KEY_REUSED', 'This sale was already sent with different details.');
+          return json(seen.result, 201);
+        }
         const u = findUser(b.userId);
         const plan = findPlan(b.planId);
         if (plan.status !== 'ACTIVE') fail('PLAN_UNAVAILABLE', `${plan.title} isn't on sale.`);
@@ -737,8 +748,18 @@ export function createHandlers(scenario: Scenario) {
         });
         u.lastPurchaseAt = iso(now);
         u.lastVerifiedPurchaseAt = iso(now);
-        const session = b.checkIn ? activate(p, p.plan.durationUnit === 'HOURS' ? hourlyAccess(p).grantedMinutes : undefined).session : null;
-        return json({ purchase: detail(p), session }, 201);
+        let session: Session | null = null;
+        try {
+          session = b.checkIn ? activate(p, b.acknowledgedShortenedMinutes).session : null;
+        } catch (e) {
+          // Like the API: if check-in is refused, nothing is sold.
+          db.purchases.splice(db.purchases.indexOf(p), 1);
+          db.reviews.delete(p.id);
+          throw e;
+        }
+        const result = { purchase: detail(p), session };
+        sales.set(key, { body: raw, result });
+        return json(result, 201);
       }),
     ),
 

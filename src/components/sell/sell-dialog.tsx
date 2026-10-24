@@ -1,22 +1,24 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { Banknote, Check, Copy, CreditCard, Info, Landmark, LogIn, UserPlus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Banknote, Check, Copy, CreditCard, DoorClosed, Info, Landmark, LogIn, TriangleAlert, UserPlus } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 import { Radio, RadioGroup } from 'react-aria-components';
 import { toast } from 'sonner';
 import { Avatar } from '@/components/ui/avatar';
 import { Button, IconButton } from '@/components/ui/button';
+import { ConfirmCheckbox } from '@/components/ui/checkbox';
 import { NairaField, TextField } from '@/components/ui/field';
 import { DetailRow, DetailRows, Notice, Skeleton } from '@/components/ui/misc';
 import { ResponsiveDialog } from '@/components/ui/overlay';
 import { Segmented } from '@/components/ui/segmented';
 import { notifyDone, notifyError } from '@/lib/actions';
 import { $api, api, type Schemas } from '@/lib/api/client';
-import { firstName, maskPhone, naira, normalisePhone } from '@/lib/format';
+import { firstName, maskPhone, naira, normalisePhone, span, time } from '@/lib/format';
 import { useConfig, useCustomer } from '@/lib/queries';
-import { createDeskSale, DESK_SALES_ENABLED, type DeskPaymentMethod } from '@/lib/sales';
+import { createDeskSale, DESK_SALES_ENABLED, type DeskPaymentMethod, type DeskSale } from '@/lib/sales';
 import { useCustomerParam, useSellParam } from '@/lib/ui-state';
+import { useNow } from '@/lib/use-now';
 import { cn } from '@/lib/utils';
 
 type Plan = Schemas['AdminPlan'];
@@ -73,7 +75,21 @@ function useSellForm({ onClose }: { onClose: () => void }) {
     [plans.data],
   );
   const plan = sorted.find((p) => p.id === planId) ?? null;
-  const destination = useConfig().data?.paymentDestinations.find((d) => d.active);
+  const config = useConfig().data;
+  const destination = config?.paymentDestinations.find((d) => d.active);
+
+  // Checking in now: closed means no check-in; an hourly pass near closing gets less time, which
+  // the customer must agree to (the API wants the minutes they agreed to).
+  const now = useNow(30_000);
+  const closesAt = config?.today.closesAt ? new Date(config.today.closesAt).getTime() : null;
+  const openNow = !!config?.today.isOpenNow && closesAt != null && closesAt > now;
+  const hourly = plan?.durationUnit === 'HOURS';
+  const minutesLeft = closesAt != null ? Math.max(0, Math.floor((closesAt - now) / 60_000)) : 0;
+  const shortened = !!plan && hourly && openNow && minutesLeft < plan.durationValue * 60;
+  const [agreedShort, setAgreedShort] = useState(false);
+  const canCheckIn = openNow && (!shortened || agreedShort);
+  // One idempotency key per sale attempt, reused on retry, so a timeout can't record the sale twice.
+  const attempt = useRef<{ fingerprint: string; sale: DeskSale; key: string } | null>(null);
 
   const due = plan?.priceKobo ?? 0;
   const receivedKobo = Number.isFinite(received) ? Math.round(received * 100) : 0;
@@ -114,19 +130,29 @@ function useSellForm({ onClose }: { onClose: () => void }) {
     setSaving(true);
     try {
       const c = await ensureCustomer();
-      await createDeskSale({
+      const sale: DeskSale = {
         userId: c.id,
         planId: plan.id,
         paymentMethod: method,
         amountReceivedKobo: method === 'CASH' ? receivedKobo : due,
         transactionReference: method === 'CASH' ? undefined : txn.trim(),
         checkIn,
-      });
+      };
+      const fingerprint = JSON.stringify(sale);
+      if (attempt.current?.fingerprint !== fingerprint) {
+        const ack = checkIn && shortened ? { acknowledgedShortenedMinutes: minutesLeft } : {};
+        attempt.current = { fingerprint, sale: { ...sale, ...ack }, key: crypto.randomUUID() };
+      }
+      // A retry resends exactly the first attempt (same key, same agreed minutes).
+      await createDeskSale(attempt.current.sale, attempt.current.key);
+      attempt.current = null;
       client.invalidateQueries({ predicate: (q) => String(q.queryKey[1]).startsWith('/v1/admin/') });
       notifyDone(checkIn ? `${firstName(c.name)} is checked in` : `Sold ${plan.title} to ${firstName(c.name)}`, method === 'CASH' && change > 0 ? `Give ${naira(change)} change` : undefined);
       onClose();
     } catch (e) {
-      notifyError("Couldn't complete the sale", e as never);
+      // A dropped connection may have recorded the sale; the same key makes pressing again safe.
+      if (e instanceof Error) notifyError("Couldn't confirm the sale", { message: "Check the connection and press again. It won't be recorded twice." } as never);
+      else notifyError("Couldn't complete the sale", e as never);
     } finally {
       setSaving(false);
     }
@@ -271,6 +297,23 @@ function useSellForm({ onClose }: { onClose: () => void }) {
             </div>
           )}
         </section>
+
+        {DESK_SALES_ENABLED && plan && !openNow ? (
+          <Notice tone="neutral" icon={DoorClosed} title="We're closed, so check-in is off">
+            You can still register and sell. They can check in when we&apos;re open.
+          </Notice>
+        ) : null}
+        {DESK_SALES_ENABLED && plan && shortened ? (
+          <div className="space-y-2.5">
+            <Notice tone="warning" icon={TriangleAlert} title={`Only ${span(minutesLeft * 60_000)} before closing at ${time(config?.today.closesAt)}`}>
+              Checking in now cuts their {plan.title} by {span((plan.durationValue * 60 - minutesLeft) * 60_000)}. Unstarted passes don&apos;t expire, so they can
+              also start it another day.
+            </Notice>
+            <ConfirmCheckbox isSelected={agreedShort} onChange={setAgreedShort}>
+              Customer agrees to the shorter time
+            </ConfirmCheckbox>
+          </div>
+        ) : null}
       </div>
     ),
     footer: (
@@ -292,7 +335,7 @@ function useSellForm({ onClose }: { onClose: () => void }) {
               <Button isDisabled={!ready || saving} onPress={() => sell(false)}>
                 {picked ? 'Sell only' : 'Register only'}
               </Button>
-              <Button variant="primary" icon={LogIn} isDisabled={!ready} isPending={saving} onPress={() => sell(true)}>
+              <Button variant="primary" icon={LogIn} isDisabled={!ready || !canCheckIn} isPending={saving} onPress={() => sell(true)}>
                 {picked ? 'Sell & Check In' : 'Register & Check In'}
               </Button>
             </>
