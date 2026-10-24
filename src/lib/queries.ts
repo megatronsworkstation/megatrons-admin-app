@@ -62,6 +62,25 @@ export function usePaymentsToReview() {
   return { ...query, orders };
 }
 
+/** A paid purchase whose pass hasn't started. The API types these rows loosely; this is their shape. */
+export interface PendingPurchase {
+  id: string;
+  purchaseId: string;
+  customer: Schemas['UserRef'];
+  plan: Schemas['PlanSnapshot'];
+  paymentReference: string;
+  expectedAmountKobo: number;
+  submittedAt: string | null;
+  createdAt: string;
+}
+
+/** Every paid, unstarted pass (the Desk's Pending tab). Unstarted passes never expire, so this is unpaginated. */
+export function usePendingCheckIns() {
+  const query = $api.useQuery('get', '/v1/admin/sessions/pending');
+  const pending = useMemo(() => (query.data?.items ?? []) as PendingPurchase[], [query.data]);
+  return { ...query, pending };
+}
+
 export function useActiveSessions(userId?: string) {
   return $api.useQuery('get', '/v1/admin/sessions/active', {
     params: { query: { limit: 100, ...(userId ? { userId } : {}) } },

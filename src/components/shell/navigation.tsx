@@ -1,17 +1,19 @@
 'use client';
 
-import { LayoutGrid } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LayoutGrid, LogOut } from 'lucide-react';
 import { usePathname } from 'next/navigation';
-import { Link } from 'react-aria-components';
+import { useSyncExternalStore } from 'react';
+import { Button as AriaButton, Link } from 'react-aria-components';
 import { Logo } from '@/components/brand/logo';
-import { Count } from '@/components/ui/chip';
-import { SectionLabel } from '@/components/ui/misc';
 import { useEndingSoonCount } from '@/components/desk/use-floor';
+import { Count } from '@/components/ui/chip';
+import { signOut } from '@/lib/auth';
+import { useMediaQuery } from '@/lib/device';
 import { usePaymentsToReview } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { LiveStatus } from './live-status';
-import { MeMenu } from './me-menu';
-import { isActive, NAV, type NavItem } from './nav';
+import { isActive, NAV, SETTINGS, type NavItem } from './nav';
+import { ThemeSwitch } from './theme-switch';
 
 /** Live counts for nav badges. Payments to review is accent; passes ending soon is amber. */
 function useBadges() {
@@ -25,9 +27,10 @@ function useBadges() {
         : null;
 }
 
+type Badge = ReturnType<ReturnType<typeof useBadges>>;
 const BADGE_BG = { accent: 'bg-accent text-on-accent', warning: 'bg-warning text-bg' };
 
-function IconBadge({ badge }: { badge: ReturnType<ReturnType<typeof useBadges>> }) {
+function IconBadge({ badge }: { badge: Badge }) {
   if (!badge) return null;
   return (
     <span aria-label={badge.label} className={cn('absolute -right-2.5 -top-1.5 rounded-full px-1.5 text-[10px] font-bold', BADGE_BG[badge.tone])}>
@@ -36,105 +39,141 @@ function IconBadge({ badge }: { badge: ReturnType<ReturnType<typeof useBadges>> 
   );
 }
 
-/** Desktop: a full sidebar with labels, sections, live status and the staff menu. */
+// The collapse choice is a per-device convenience. "auto" collapses on tablets and expands on desktops.
+const KEY = 'mg-sidebar';
+type Pref = 'auto' | 'collapsed' | 'expanded';
+const listeners = new Set<() => void>();
+function readPref(): Pref {
+  try {
+    const v = localStorage.getItem(KEY);
+    return v === 'collapsed' || v === 'expanded' ? v : 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+function writePref(p: Pref) {
+  try {
+    localStorage.setItem(KEY, p);
+  } catch {
+    // Private mode: the choice just won't be remembered.
+  }
+  listeners.forEach((l) => l());
+}
+function useSidebarPref() {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    readPref,
+    () => 'auto' as Pref,
+  );
+}
+
+/** Tablet and desktop: the original staff console sidebar, restyled. The logo collapses it to icons. */
 export function Sidebar() {
   const pathname = usePathname();
   const badgeFor = useBadges();
+  const pref = useSidebarPref();
+  const wide = useMediaQuery('(min-width: 1024px)', true);
+  const collapsed = pref === 'collapsed' || (pref === 'auto' && !wide);
+  // In "auto" the CSS decides, so the first paint is right before any script runs.
+  const width = pref === 'auto' ? 'w-[68px] lg:w-[220px]' : collapsed ? 'w-[68px]' : 'w-[220px]';
+  const label = pref === 'auto' ? 'max-lg:sr-only' : collapsed ? 'sr-only' : '';
+  const expandedOnly = pref === 'auto' ? 'max-lg:hidden' : collapsed ? 'hidden' : '';
+  const collapsedOnly = pref === 'auto' ? 'lg:hidden' : collapsed ? '' : 'hidden';
+
+  const item = (n: NavItem) => {
+    const active = isActive(pathname, n.href);
+    const badge = badgeFor(n.badge);
+    const Icon = n.icon;
+    return (
+      <Link
+        key={n.id}
+        href={n.href}
+        aria-current={active ? 'page' : undefined}
+        className={cn(
+          'flex h-10 cursor-default items-center gap-3 rounded-lg px-3 text-sm outline-none transition-colors touch:h-12',
+          'data-focus-visible:ring-2 data-focus-visible:ring-accent',
+          active ? 'bg-accent-soft font-semibold text-accent-fg' : 'font-medium text-fg-2 data-hovered:bg-surface-2 data-hovered:text-fg data-pressed:bg-surface-2',
+        )}
+      >
+        <span className="relative shrink-0">
+          <Icon className="size-[18px]" aria-hidden />
+          <span className={collapsedOnly}>
+            <IconBadge badge={badge} />
+          </span>
+        </span>
+        <span className={cn('flex-1 truncate', label)}>{n.label}</span>
+        {badge ? (
+          <span className={expandedOnly}>
+            <Count value={badge.value} tone={badge.tone} />
+          </span>
+        ) : null}
+      </Link>
+    );
+  };
+
   return (
-    <aside className="flex h-full w-60 shrink-0 flex-col justify-between border-r border-line bg-bg px-3 pb-4 pt-4">
-      <div>
-        <div className="flex items-center gap-2.5 px-2 pb-4 pt-1">
-          <Logo className="h-[30px] w-7 text-accent-fg" />
-          <div>
-            <p className="font-display text-base font-semibold leading-tight">Megatron</p>
-            <p className="text-xs text-fg-3">Staff console</p>
-          </div>
-        </div>
-        {(['operate', 'manage'] as const).map((group) => (
-          <nav key={group} aria-label={group} className="mb-3">
-            <SectionLabel className="px-2.5 pb-1 pt-2">{group}</SectionLabel>
-            {NAV.filter((n) => n.group === group).map(({ id, href, label, icon: Icon, badge }) => {
-              const active = isActive(pathname, href);
-              const count = badgeFor(badge);
-              return (
-                <Link
-                  key={id}
-                  href={href}
-                  aria-current={active ? 'page' : undefined}
-                  className={cn(
-                    'flex h-9 cursor-default items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium outline-none transition-colors',
-                    'data-focus-visible:ring-2 data-focus-visible:ring-accent',
-                    active ? 'bg-surface-2 text-fg' : 'text-fg-2 data-hovered:bg-surface-2/60 data-hovered:text-fg',
-                  )}
-                >
-                  <Icon className={cn('size-[18px]', active ? 'text-accent-fg' : 'text-fg-3')} aria-hidden />
-                  <span className="flex-1">{label}</span>
-                  {count ? <Count value={count.value} tone={count.tone} /> : null}
-                </Link>
-              );
-            })}
-          </nav>
-        ))}
-      </div>
-      <div className="space-y-2">
-        <div className="px-2.5">
+    <aside className={cn('flex h-full shrink-0 flex-col border-r border-line bg-surface transition-[width] duration-200', width)}>
+      <AriaButton
+        onPress={() => writePref(collapsed ? 'expanded' : 'collapsed')}
+        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        className="group flex h-16 shrink-0 cursor-default items-center gap-3 border-b border-line px-4 text-left outline-none data-focus-visible:ring-2 data-focus-visible:ring-inset data-focus-visible:ring-accent"
+      >
+        <span className="relative flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-accent text-on-accent">
+          <Logo className="h-5 w-[18px] transition-opacity group-data-hovered:opacity-0" />
+          <span className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity group-data-hovered:opacity-100">
+            {collapsed ? <ChevronRight className="size-[18px]" aria-hidden /> : <ChevronLeft className="size-[18px]" aria-hidden />}
+          </span>
+        </span>
+        <span className={cn('min-w-0', label)}>
+          <span className="block font-display text-[15px] font-semibold leading-tight">Megatron</span>
+          <span className="block text-xs text-fg-3">Staff Console</span>
+        </span>
+      </AriaButton>
+
+      <nav aria-label="Main" className="flex-1 space-y-1 overflow-y-auto px-2.5 py-4">
+        {NAV.map(item)}
+      </nav>
+
+      <div className="space-y-1 border-t border-line px-2.5 py-2.5">
+        <div className={cn('px-3 pb-1.5 pt-0.5', expandedOnly)}>
           <LiveStatus />
         </div>
-        <MeMenu />
+        <div className={cn('flex justify-center pb-1.5', collapsedOnly)}>
+          <LiveStatus compact />
+        </div>
+        <div className={cn('px-0.5 pb-1.5', expandedOnly)}>
+          <ThemeSwitch />
+        </div>
+        <div className={collapsedOnly}>
+          <ThemeSwitch compact />
+        </div>
+        {item(SETTINGS)}
+        <AriaButton
+          onPress={() => signOut()}
+          className="flex h-10 w-full cursor-default items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-fg-2 outline-none transition-colors data-hovered:bg-danger-soft data-hovered:text-danger data-focus-visible:ring-2 data-focus-visible:ring-accent touch:h-12"
+        >
+          <LogOut className="size-[18px] shrink-0" aria-hidden />
+          <span className={label}>Logout</span>
+        </AriaButton>
       </div>
     </aside>
   );
 }
 
-/** Tablet: a touch rail with icons over labels. */
-export function Rail() {
-  const pathname = usePathname();
-  const badgeFor = useBadges();
-  return (
-    <aside className="flex h-full w-[88px] shrink-0 flex-col items-center justify-between border-r border-line bg-bg pb-[max(16px,env(safe-area-inset-bottom))] pt-[max(20px,env(safe-area-inset-top))]">
-      <nav aria-label="Main" className="flex flex-col items-center gap-1">
-        <Logo className="mb-3 h-8 w-[30px] text-accent-fg" />
-        {NAV.map(({ id, href, label, icon: Icon, badge, group }, i) => {
-          const active = isActive(pathname, href);
-          const firstManage = group === 'manage' && NAV[i - 1]?.group === 'operate';
-          return (
-            <div key={id} className="flex flex-col items-center">
-              {firstManage ? <span className="my-1.5 h-px w-8 bg-line" /> : null}
-              <Link
-                href={href}
-                aria-current={active ? 'page' : undefined}
-                className={cn(
-                  'relative flex h-[60px] w-[72px] cursor-default flex-col items-center justify-center gap-1 rounded-[14px] outline-none',
-                  'data-focus-visible:ring-2 data-focus-visible:ring-accent',
-                  active ? 'bg-surface-2' : 'data-pressed:bg-surface-2',
-                )}
-              >
-                <span className="relative">
-                  <Icon className={cn('size-6', active ? 'text-accent-fg' : 'text-fg-3')} aria-hidden />
-                  <IconBadge badge={badgeFor(badge)} />
-                </span>
-                <span className={cn('text-[11px]', active ? 'font-semibold text-fg' : 'font-medium text-fg-2')}>{label}</span>
-              </Link>
-            </div>
-          );
-        })}
-      </nav>
-      <div className="flex flex-col items-center gap-3">
-        <LiveStatus compact />
-        <MeMenu variant="avatar" />
-      </div>
-    </aside>
-  );
-}
+const TABS = ['desk', 'payments', 'customers'].map((id) => NAV.find((n) => n.id === id)!);
 
-const TABS = [NAV[0], NAV[1], NAV[2]];
-
-/** Phone: a floating bottom tab bar. Everything else lives under More. */
+/** Phone: a floating bottom tab bar. The rest of the sidebar lives under More. */
 export function TabBar() {
   const pathname = usePathname();
   const badgeFor = useBadges();
   const moreActive = !TABS.some((t) => isActive(pathname, t.href));
-  const items = [...TABS.map((t) => ({ ...t, active: isActive(pathname, t.href) })), { id: 'more', label: 'More', href: '/more', icon: LayoutGrid, active: moreActive, badge: undefined }];
+  const items = [
+    ...TABS.map((t) => ({ ...t, active: isActive(pathname, t.href) })),
+    { id: 'more', label: 'More', href: '/more', icon: LayoutGrid, active: moreActive, badge: undefined },
+  ];
   return (
     <nav
       aria-label="Main"

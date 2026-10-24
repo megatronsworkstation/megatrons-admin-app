@@ -10,15 +10,13 @@ import { ResponsiveDialog } from '@/components/ui/overlay';
 import { useMediaQuery } from '@/lib/device';
 import { useCustomerParam, usePalette } from '@/lib/ui-state';
 import { InstallHint } from './install-hint';
-import { Rail, Sidebar, TabBar } from './navigation';
+import { Sidebar, TabBar } from './navigation';
 import { StatusBanners } from './status-banners';
-import { TopBar } from './top-bar';
 
 /**
- * Desktop: sidebar + content + customer panel column.
- * Tablet: touch rail; the panel is a column in landscape and a bottom sheet in portrait.
- * Phone: content + floating tab bar; the panel is a full-height sheet.
- * Navigation switches in CSS (pointer type and width), so there is no flash on load.
+ * Tablet and desktop: the original sidebar (collapsible) + content + the customer panel as a column when wide.
+ * Phone: content + floating tab bar; the customer panel is a full-height sheet.
+ * Navigation switches in CSS, so there is no flash on load.
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -34,23 +32,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-dvh overflow-hidden bg-bg">
-      <div className="hidden h-full lg:fine:flex">
+      <div className="hidden h-full md:flex">
         <Sidebar />
-      </div>
-      <div className="hidden h-full md:flex lg:fine:hidden">
-        <Rail />
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         <StatusBanners />
         <InstallHint />
-        <div className="hidden md:block">
-          <TopBar />
-        </div>
         <div className="flex min-h-0 flex-1">
           <main id="main" className="min-w-0 flex-1 overflow-y-auto overscroll-contain pb-28 md:pb-0">
             {/* Keyed by path so each screen change runs a short cross-fade (layouts persist otherwise). */}
             <ViewTransition key={pathname} enter="screen-in" exit="screen-out" default="none">
-              <div>{children}</div>
+              <div className="h-full">{children}</div>
             </ViewTransition>
           </main>
           {customerId && wide ? (

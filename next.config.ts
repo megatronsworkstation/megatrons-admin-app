@@ -24,8 +24,9 @@ const nextConfig: NextConfig = {
   async redirects() {
     // Old routes from the previous admin, kept so bookmarks still work.
     return [
-      { source: '/sessions', destination: '/history', permanent: true },
-      { source: '/analytics', destination: '/reports', permanent: true },
+      // Names used briefly during the redesign.
+      { source: '/history', destination: '/sessions', permanent: false },
+      { source: '/reports', destination: '/analytics', permanent: false },
       // "Today" was renamed back to Desk; installed apps may still open /today.
       { source: '/today', destination: '/desk', permanent: false },
     ];

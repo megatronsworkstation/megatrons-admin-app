@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, Loader2, Plus, Receipt, Search, type LucideIcon } from 'lucide-react';
+import { ArrowRight, Check, Loader2, Receipt, Search, UserPlus, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import {
@@ -20,8 +20,10 @@ import { NAV } from '@/components/shell/nav';
 import { Avatar } from '@/components/ui/avatar';
 import { Chip } from '@/components/ui/chip';
 import { Kbd } from '@/components/ui/misc';
-import { maskPhone } from '@/lib/format';
-import { usePaymentsToReview, useSearchCustomers } from '@/lib/queries';
+import { notifyDone, notifyError, useStaffActions } from '@/lib/actions';
+import { api } from '@/lib/api/client';
+import { firstName, maskPhone, time } from '@/lib/format';
+import { useActiveSessions, usePaymentsToReview, usePendingCheckIns, useSearchCustomers, type PendingPurchase, type Session } from '@/lib/queries';
 import { useCustomerParam, usePalette, useSellParam } from '@/lib/ui-state';
 import { cn } from '@/lib/utils';
 
@@ -35,7 +37,10 @@ function IconTile({ icon: Icon }: { icon: LucideIcon }) {
   );
 }
 
-/** ⌘K: find a customer by name, phone, email or reference, or jump to an action. */
+/**
+ * ⌘K, the original quick search: find a customer by name, phone, email or reference.
+ * Anyone with a pass waiting (paid, or a day pass not used today) can be checked in from here.
+ */
 export function CommandPalette() {
   const { open, setOpen } = usePalette();
   const [query, setQuery] = useState('');
@@ -44,10 +49,44 @@ export function CommandPalette() {
   const [, setSell] = useSellParam();
   const { data, isFetching } = useSearchCustomers(query);
   const { orders } = usePaymentsToReview();
+  const { pending } = usePendingCheckIns();
+  const activeSessions = useActiveSessions().data?.items;
+  const staff = useStaffActions();
   const customers = query.trim().length >= 2 ? (data?.items ?? []) : [];
 
+  // What "Check in" would do for each customer found: start a paid pass, or record today's visit on a day pass.
+  type Target = { customer: (typeof customers)[number]; visit?: Session; paid?: PendingPurchase };
+  const checkIns = customers.flatMap((c): Target[] => {
+    const visit = activeSessions?.find((s) => s.customer.id === c.id && s.status === 'ACTIVE' && s.progress.kind !== 'HOURLY' && !s.progress.attendingToday && (s.progress.daysRemaining ?? 0) > 0);
+    const paid = pending.find((p) => p.customer.id === c.id);
+    return visit ? [{ customer: c, visit }] : paid ? [{ customer: c, paid }] : [];
+  });
+
+  async function checkIn(target: Target) {
+    const who = firstName(target.customer.name);
+    try {
+      if (target.visit) {
+        await staff.recordVisit.mutateAsync({ params: { path: { id: target.visit.id } } });
+        notifyDone(`${who} is checked in`, `Day ${(target.visit.progress.daysUsed ?? 0) + 1} of ${target.visit.progress.daysTotal}`);
+        return;
+      }
+      const purchaseId = target.paid!.purchaseId;
+      const { data: details, error } = await api.GET('/v1/admin/check-in/{purchaseId}', { params: { path: { purchaseId } } });
+      if (error) throw error;
+      // Anything that needs a decision (shorter time, a blocker) is handled in their panel.
+      if (details.eligibility.blockers.length || details.proposedAccess?.shortened) {
+        setCustomer(target.customer.id);
+        return;
+      }
+      await staff.checkIn.mutateAsync({ body: { purchaseId } });
+      notifyDone(`${who} is checked in`, details.proposedAccess?.expiresAt ? `${target.paid!.plan.title} ends ${time(details.proposedAccess.expiresAt)}` : target.paid!.plan.title);
+    } catch (e) {
+      notifyError(`Couldn't check ${who} in`, e as never);
+    }
+  }
+
   const actions = [
-    { id: 'sell', label: 'Sell a pass', sub: undefined as string | undefined, icon: Plus },
+    { id: 'sell', label: 'Walk-In Registration', sub: 'Register a new customer at the front desk' as string | undefined, icon: UserPlus },
     { id: 'go:/payments', label: 'Review payments', sub: orders.length ? `${orders.length} waiting` : 'Nothing waiting', icon: Receipt },
     ...NAV.filter((n) => n.id !== 'payments').map((n) => ({ id: `go:${n.href}`, label: `Go to ${n.label}`, sub: undefined, icon: n.icon })),
   ].filter((a) => !query.trim() || a.label.toLowerCase().includes(query.trim().toLowerCase()));
@@ -61,6 +100,10 @@ export function CommandPalette() {
     const k = String(key);
     close();
     if (k.startsWith('c:')) setCustomer(k.slice(2));
+    else if (k.startsWith('ci:')) {
+      const target = checkIns.find((t) => t.customer.id === k.slice(3));
+      if (target) void checkIn(target);
+    }
     else if (k === 'sell') setSell(true);
     else if (k.startsWith('go:')) router.push(k.slice(3));
   };
@@ -110,6 +153,24 @@ export function CommandPalette() {
                         <Chip tone="success">Pass active</Chip>
                       ) : null}
                       <ArrowRight className="size-4 text-fg-3" aria-hidden />
+                    </MenuItem>
+                  ))}
+                </MenuSection>
+              ) : null}
+              {checkIns.length ? (
+                <MenuSection>
+                  <Header className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-3">Check in</Header>
+                  {checkIns.map((t) => (
+                    <MenuItem key={`ci:${t.customer.id}`} id={`ci:${t.customer.id}`} textValue={`Check in ${t.customer.name ?? t.customer.email}`} className={itemClass}>
+                      <span className="flex size-[30px] items-center justify-center rounded-lg bg-accent-soft">
+                        <Check className="size-4 text-accent-fg" aria-hidden />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold">Check in {t.customer.name ?? t.customer.email}</span>
+                        <span className="block truncate text-xs text-fg-3">
+                          {t.visit ? `${t.visit.plan.title} · day ${(t.visit.progress.daysUsed ?? 0) + 1} of ${t.visit.progress.daysTotal}` : `${t.paid!.plan.title} · paid, not started`}
+                        </span>
+                      </span>
                     </MenuItem>
                   ))}
                 </MenuSection>

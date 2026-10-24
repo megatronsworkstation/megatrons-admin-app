@@ -3,20 +3,20 @@
 import { ChevronRight, LogOut } from 'lucide-react';
 import { useState } from 'react';
 import { Button as AriaButton, Link } from 'react-aria-components';
-import { NAV } from '@/components/shell/nav';
+import { NAV, SETTINGS } from '@/components/shell/nav';
 import { ThemePicker } from '@/components/shell/me-menu';
 import { Avatar } from '@/components/ui/avatar';
 import { SectionLabel, Skeleton } from '@/components/ui/misc';
 import { signOut, useMe } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 
-/** Everything the phone tab bar doesn't hold. */
-const LINKS = NAV.filter((n) => ['history', 'catalogue', 'reports', 'settings'].includes(n.id));
+/** The rest of the sidebar: everything the phone tab bar doesn't hold. */
+const LINKS = [...NAV.filter((n) => ['sessions', 'catalogue', 'analytics'].includes(n.id)), SETTINGS];
 const HINTS: Record<string, string> = {
-  history: 'Every check-in, sale and payment',
+  sessions: 'Session history and CSV export',
   catalogue: 'Plans, prices and perks',
-  reports: 'Money and visits over time',
-  settings: 'Hours, bank account, rules',
+  analytics: 'Occupancy, revenue and top customers',
+  settings: 'Hours, holidays, bank account, rules',
 };
 
 const row = 'flex min-h-[60px] w-full cursor-default items-center gap-3 px-3.5 text-left outline-none data-focus-visible:bg-surface-2 data-pressed:bg-surface-2';

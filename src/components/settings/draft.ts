@@ -33,15 +33,17 @@ export interface Draft {
   support: { email: string; phone: string; whatsapp: string };
 }
 
-export type SectionId = 'hours' | 'rules' | 'bank' | 'support' | 'appearance';
+/** What a save can change. Schedule tab: hours. Policies tab: rules, bank, support. */
+export type SectionId = 'hours' | 'rules' | 'bank' | 'support';
 
 export const SECTION_LABELS: Record<SectionId, string> = {
-  hours: 'Hours & holidays',
-  rules: 'Check-in rules',
-  bank: 'Bank account',
+  hours: 'Opening hours & holidays',
+  rules: 'Late arrival policy',
+  bank: 'Receiving bank account',
   support: 'Support contacts',
-  appearance: 'Appearance',
 };
+
+export const SECTION_TAB: Record<SectionId, 'schedule' | 'policies'> = { hours: 'schedule', rules: 'policies', bank: 'policies', support: 'policies' };
 
 function asOverride(o: Record<string, unknown>): Override {
   return {
@@ -109,6 +111,14 @@ export function badDays(draft: Draft): DayKey[] {
 }
 
 export const validEmail = (v: string) => !v.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+
+/** The account customers are told to pay into (the first active one). */
+export const activeAccount = (d: Draft) => d.destinations.find((x) => x.active);
+
+export const digitsOnly = (v: string) => v.replace(/\s/g, '');
+
+/** Nigerian account numbers (NUBAN) have 10 digits. */
+export const validAccountNumber = (v: string) => /^\d{10}$/.test(digitsOnly(v));
 
 /** "09:00" → "9:00 AM". */
 export function clock(hhmm: string | undefined): string {

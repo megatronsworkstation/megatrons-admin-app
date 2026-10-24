@@ -1,118 +1,62 @@
 'use client';
 
-import { CheckCheck, CircleCheck, CircleX, Clock4, Copy, Download, Hourglass, RefreshCw, type LucideIcon } from 'lucide-react';
+import { CircleCheck, CircleX, Clock4, Copy, Download, Eye, FilterX, Hourglass, RefreshCw, Search, X, type LucideIcon } from 'lucide-react';
 import { parseAsString, parseAsStringLiteral, useQueryState } from 'nuqs';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
-import { ListBox, ListBoxItem } from 'react-aria-components';
+import { Button as AriaButton, Input, SearchField } from 'react-aria-components';
 import { useCheckLater } from '@/components/payments/check-later';
 import { PaymentReview } from '@/components/payments/payment-review';
 import { ReceiptViewer } from '@/components/payments/receipt-viewer';
-import { Avatar } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
+import { Button, IconButton } from '@/components/ui/button';
 import { Chip, type Tone } from '@/components/ui/chip';
-import { DetailRow, DetailRows, EmptyState, Kbd, Notice, SkeletonRows } from '@/components/ui/misc';
+import { inputClass } from '@/components/ui/field';
+import { DetailRow, DetailRows, EmptyState, Notice, SkeletonRows } from '@/components/ui/misc';
 import { ResponsiveDialog } from '@/components/ui/overlay';
-import { Segmented } from '@/components/ui/segmented';
+import { Select } from '@/components/ui/select';
+import { ALL_TIME, inRange, Timeframe, type Range } from '@/components/ui/timeframe';
 import { $api } from '@/lib/api/client';
-import { dayTime, naira, since, time } from '@/lib/format';
+import { dayTime, naira, time } from '@/lib/format';
 import { useMediaQuery } from '@/lib/device';
-import { groupOrders, usePaymentsToReview, type Order } from '@/lib/queries';
-import { useNow } from '@/lib/use-now';
+import { groupOrders, type Order } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
-const TABS = ['review', 'awaiting', 'verified', 'rejected', 'all'] as const;
-type Tab = (typeof TABS)[number];
-
-const STATUS: Record<Tab, 'PENDING_VERIFICATION' | 'AWAITING_RECEIPT' | 'VERIFIED' | 'REJECTED' | undefined> = {
-  review: 'PENDING_VERIFICATION',
-  awaiting: 'AWAITING_RECEIPT',
-  verified: 'VERIFIED',
-  rejected: 'REJECTED',
-  all: undefined,
-};
+const STATUSES = [
+  { id: 'all', label: 'All Statuses' },
+  { id: 'PENDING_VERIFICATION', label: 'Pending Review' },
+  { id: 'VERIFIED', label: 'Verified' },
+  { id: 'REJECTED', label: 'Rejected' },
+  { id: 'AWAITING_RECEIPT', label: 'Awaiting Receipt' },
+] as const;
+type StatusFilter = (typeof STATUSES)[number]['id'];
 
 const STATUS_CHIP: Record<string, { label: string; tone: Tone; icon: LucideIcon }> = {
-  PENDING_VERIFICATION: { label: 'To review', tone: 'accent', icon: Clock4 },
-  AWAITING_RECEIPT: { label: 'No receipt yet', tone: 'warning', icon: Hourglass },
+  PENDING_VERIFICATION: { label: 'Pending Review', tone: 'warning', icon: Clock4 },
+  AWAITING_RECEIPT: { label: 'Awaiting Receipt', tone: 'neutral', icon: Hourglass },
   VERIFIED: { label: 'Verified', tone: 'success', icon: CircleCheck },
   REJECTED: { label: 'Rejected', tone: 'danger', icon: CircleX },
   CANCELLED: { label: 'Cancelled', tone: 'neutral', icon: CircleX },
 };
 
-function useOrders(tab: Tab) {
-  const review = usePaymentsToReview();
-  const other = $api.useQuery(
-    'get',
-    '/v1/admin/purchases',
-    { params: { query: { ...(STATUS[tab] ? { status: STATUS[tab] } : {}), order: 'desc', limit: 100 } } },
-    { enabled: tab !== 'review' },
-  );
-  const otherOrders = useMemo(() => groupOrders(other.data?.items ?? []), [other.data]);
-  return tab === 'review' ? { orders: review.orders, isPending: review.isPending, isError: review.isError } : { orders: otherOrders, isPending: other.isPending, isError: other.isError };
-}
-
-function exportCsv(orders: Order[], tab: Tab) {
+function exportCsv(orders: Order[]) {
   const rows = [
-    ['Customer', 'Email', 'Phone', 'Passes', 'Amount (NGN)', 'Reference', 'Status', 'Ordered', 'Receipt sent'],
+    ['Date', 'Customer', 'Email', 'Phone', 'Reference', 'Plan', 'Amount (NGN)', 'Status'],
     ...orders.map((o) => [
+      o.submittedAt ?? o.createdAt,
       o.customer.name ?? '',
       o.customer.email,
       o.customer.phone ?? '',
+      o.reference,
       o.purchases.map((p) => p.plan.title).join(' + '),
       String(o.totalKobo / 100),
-      o.reference,
       o.status,
-      o.createdAt,
-      o.submittedAt ?? '',
     ]),
   ];
   const csv = rows.map((r) => r.map((c) => `"${c.replaceAll('"', '""')}"`).join(',')).join('\n');
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  const a = Object.assign(document.createElement('a'), { href: url, download: `payments-${tab}-${new Date().toISOString().slice(0, 10)}.csv` });
+  const a = Object.assign(document.createElement('a'), { href: url, download: `payments-${new Date().toISOString().slice(0, 10)}.csv` });
   a.click();
   URL.revokeObjectURL(url);
-}
-
-function waitTone(ms: number) {
-  if (ms > 4 * 3600_000) return 'text-danger';
-  if (ms > 3600_000) return 'text-warning';
-  return 'text-fg-3';
-}
-
-function QueueItem({ order, now, checkedAt, showStatus }: { order: Order; now: number; checkedAt?: number; showStatus: boolean }) {
-  const waited = order.submittedAt ? now - new Date(order.submittedAt).getTime() : 0;
-  const status = STATUS_CHIP[order.status];
-  return (
-    <div className="flex min-w-0 flex-1 flex-col gap-2">
-      <div className="flex items-center gap-3">
-        <Avatar name={order.customer.name ?? order.customer.email} size="sm" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold touch:text-[15px]">{order.customer.name ?? order.customer.email}</p>
-          <p className="truncate text-xs text-fg-3 touch:text-[13px]">{order.purchases.map((p) => p.plan.title).join(' + ')}</p>
-        </div>
-        <div className="text-right">
-          <p className="font-display text-sm font-semibold touch:text-[15px]">{naira(order.totalKobo)}</p>
-          {order.status === 'PENDING_VERIFICATION' && order.submittedAt ? (
-            <p className={cn('flex items-center justify-end gap-1 text-xs', waitTone(waited), waited > 3600_000 && 'font-semibold')}>
-              <Hourglass className="size-3" aria-hidden />
-              {since(order.submittedAt)}
-            </p>
-          ) : (
-            <p className="text-xs text-fg-3">{dayTime(order.createdAt)}</p>
-          )}
-        </div>
-      </div>
-      {showStatus || checkedAt || order.hasDuplicateReceipt || (order.latestReceipt?.version ?? 1) > 1 ? (
-        <div className="flex flex-wrap gap-1.5 pl-11">
-          {showStatus && status ? <Chip tone={status.tone} icon={status.icon}>{status.label}</Chip> : null}
-          {order.hasDuplicateReceipt ? <Chip tone="danger" icon={Copy}>Same image as another order</Chip> : null}
-          {(order.latestReceipt?.version ?? 1) > 1 && order.status === 'PENDING_VERIFICATION' ? <Chip tone="info" icon={RefreshCw}>New receipt</Chip> : null}
-          {checkedAt ? <Chip icon={Clock4}>Checked {time(new Date(checkedAt))} · not in bank yet</Chip> : null}
-        </div>
-      ) : null}
-    </div>
-  );
 }
 
 /** Read-only view for orders that aren't waiting for review. */
@@ -132,12 +76,12 @@ function OrderSummary({ order }: { order: Order }) {
       ) : null}
       {order.status === 'AWAITING_RECEIPT' ? (
         <Notice tone="warning" icon={Hourglass} title="Waiting for the customer to send a receipt">
-          It moves to “To review” as soon as they upload one.
+          It changes to Pending Review as soon as they upload one.
         </Notice>
       ) : null}
       <DetailRows>
         <DetailRow label="Amount">{naira(order.totalKobo)}</DetailRow>
-        <DetailRow label="Passes">{order.purchases.map((x) => x.plan.title).join(', ')}</DetailRow>
+        <DetailRow label="Plan">{order.purchases.map((x) => x.plan.title).join(', ')}</DetailRow>
         <DetailRow label="Ordered">{dayTime(order.createdAt)}</DetailRow>
         {order.submittedAt ? <DetailRow label="Receipt sent">{dayTime(order.submittedAt)}</DetailRow> : null}
         {p.reviewedAt ? <DetailRow label="Reviewed">{dayTime(p.reviewedAt)}</DetailRow> : null}
@@ -148,157 +92,228 @@ function OrderSummary({ order }: { order: Order }) {
   );
 }
 
+function ReviewHeader({ order, onClose }: { order: Order; onClose: () => void }) {
+  return (
+    <div className="flex items-center gap-3 border-b border-line px-5 py-3.5">
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-display text-[17px] font-semibold">{order.customer.name ?? order.customer.email}</p>
+        <p className="truncate text-xs text-fg-3">
+          {order.customer.email} · Order {order.reference}
+        </p>
+      </div>
+      <IconButton icon={X} label="Close review" onPress={onClose} />
+    </div>
+  );
+}
+
 export default function PaymentsPage() {
-  const now = useNow(30_000);
-  const [tab, setTab] = useQueryState('tab', parseAsStringLiteral(TABS).withDefault('review'));
+  const [status, setStatus] = useQueryState('status', parseAsStringLiteral(STATUSES.map((s) => s.id)).withDefault('all'));
   const [selectedKey, setSelectedKey] = useQueryState('order', parseAsString);
-  const split = useMediaQuery('(min-width: 1024px)', true);
+  const [search, setSearch] = useState('');
+  const [range, setRange] = useState<Range>(ALL_TIME);
+  const wide = useMediaQuery('(min-width: 1024px)', true);
   const { marks, mark } = useCheckLater();
-  const { orders, isPending, isError } = useOrders(tab);
-  const reviewCount = usePaymentsToReview().orders.length;
-  const awaitingCount = $api.useQuery('get', '/v1/admin/purchases', { params: { query: { status: 'AWAITING_RECEIPT', limit: 100 } } }).data?.items.length;
 
-  // Oldest first, except ones checked recently ("not in the bank yet") go to the end.
-  const sorted = useMemo(() => {
-    if (tab !== 'review') return orders;
-    return [...orders].sort((a, b) => {
-      const ca = marks[a.key] ?? 0;
-      const cb = marks[b.key] ?? 0;
-      if (!!ca !== !!cb) return ca ? 1 : -1;
-      return new Date(a.submittedAt ?? 0).getTime() - new Date(b.submittedAt ?? 0).getTime();
-    });
-  }, [orders, marks, tab]);
+  const term = search.trim();
+  const query = $api.useInfiniteQuery(
+    'get',
+    '/v1/admin/purchases',
+    { params: { query: { sort: 'createdAt', order: 'desc', limit: 100, ...(status !== 'all' ? { status } : {}), ...(term.length >= 2 ? { search: term } : {}) } } },
+    { initialPageParam: undefined, getNextPageParam: (last) => last.nextCursor ?? undefined },
+  );
 
-  const selected = sorted.find((o) => o.key === selectedKey) ?? (split ? sorted[0] : undefined);
-  const index = selected ? sorted.indexOf(selected) : -1;
+  // One row per order: passes bought together share one receipt and one decision.
+  const orders = useMemo(() => {
+    const all = groupOrders(query.data?.pages.flatMap((p) => p.items) ?? []);
+    return all
+      .filter((o) => inRange(o.submittedAt ?? o.createdAt, range))
+      .sort((a, b) => new Date(b.submittedAt ?? b.createdAt).getTime() - new Date(a.submittedAt ?? a.createdAt).getTime());
+  }, [query.data, range]);
+
+  const selected = orders.find((o) => o.key === selectedKey);
+  const index = selected ? orders.indexOf(selected) : -1;
+  const filtersOn = !!term || status !== 'all' || range.preset !== 'all-time';
+  const reset = () => {
+    setSearch('');
+    setStatus('all');
+    setRange(ALL_TIME);
+  };
   const move = (delta: number) => {
-    const next = sorted[Math.min(sorted.length - 1, Math.max(0, index + delta))];
+    const next = orders[Math.min(orders.length - 1, Math.max(0, index + delta))];
     if (next) setSelectedKey(next.key);
   };
+  // After a decision, go to the next order still waiting for review, or close.
   const advance = () => {
-    const next = sorted[index + 1] ?? sorted[index - 1];
-    setSelectedKey(next && next.key !== selected?.key ? next.key : null);
+    const next = orders.slice(index + 1).find((o) => o.status === 'PENDING_VERIFICATION') ?? orders.slice(0, index).find((o) => o.status === 'PENDING_VERIFICATION');
+    setSelectedKey(next?.key ?? null);
   };
-  const checkLater = (o: Order) => {
-    mark(o.key);
-    advance();
-  };
+  useHotkeys('j', () => move(1), [index, orders]);
+  useHotkeys('k', () => move(-1), [index, orders]);
+  useHotkeys('escape', () => setSelectedKey(null), [setSelectedKey]);
 
-  useHotkeys('j', () => move(1), [index, sorted]);
-  useHotkeys('k', () => move(-1), [index, sorted]);
-  useHotkeys('l', () => selected && tab === 'review' && checkLater(selected), [selected, tab]);
-
+  const close = () => setSelectedKey(null);
   const review = selected ? (
     selected.status === 'PENDING_VERIFICATION' ? (
-      <PaymentReview key={selected.key} order={selected} context="queue" onDone={advance} onCheckLater={() => checkLater(selected)} />
+      <PaymentReview
+        key={selected.key}
+        order={selected}
+        context="queue"
+        onDone={advance}
+        onCheckLater={() => {
+          mark(selected.key);
+          advance();
+        }}
+      />
     ) : (
       <OrderSummary key={selected.key} order={selected} />
     )
   ) : null;
+  const split = wide && !!selected;
 
   return (
-    <div className="flex h-full flex-col px-4 pb-6 pt-[max(12px,env(safe-area-inset-top))] md:px-7 md:pt-5">
-      <header className="mb-4 flex flex-wrap items-center gap-3">
-        <h1 className="font-display text-[30px] font-semibold tracking-tight md:text-[26px]">Payments</h1>
-        <Segmented
-          label="Show"
-          value={tab}
-          onChange={(t) => {
-            setTab(t);
-            setSelectedKey(null);
-          }}
-          size="sm"
-          className="max-w-full overflow-x-auto"
-          options={[
-            { id: 'review', label: 'To review', count: reviewCount },
-            { id: 'awaiting', label: 'No receipt', count: awaitingCount },
-            { id: 'verified', label: 'Verified' },
-            { id: 'rejected', label: 'Rejected' },
-            { id: 'all', label: 'All' },
-          ]}
-        />
-        <div className="hidden flex-1 md:block" />
-        <span className="hidden text-xs text-fg-3 md:inline">{tab === 'review' ? 'Oldest first' : 'Newest first · last 100'}</span>
-        <Button size="sm" icon={Download} onPress={() => exportCsv(sorted, tab)} isDisabled={!sorted.length} className="hidden md:inline-flex">
-          Export CSV
-        </Button>
-      </header>
+    <div className="flex h-full min-h-0">
+      <div className="min-w-0 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-[1180px] space-y-4 px-4 pb-28 pt-[max(16px,env(safe-area-inset-top))] md:px-6 md:pb-8 md:pt-6">
+          <header className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="font-display text-2xl font-semibold tracking-tight">Payments</h1>
+              <p className="mt-0.5 hidden text-sm text-fg-3 sm:block">Review bank transfer receipts and payment history</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button icon={Download} onPress={() => exportCsv(orders)} isDisabled={!orders.length} className="max-sm:hidden">
+                Export CSV
+              </Button>
+              <IconButton
+                icon={RefreshCw}
+                label="Refresh payments"
+                onPress={() => query.refetch()}
+                isDisabled={query.isFetching}
+                className={cn(query.isFetching && '[&_svg]:animate-spin')}
+              />
+            </div>
+          </header>
 
-      <div className="flex min-h-0 flex-1 gap-5">
-        <div className="flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface lg:w-[400px] lg:shrink-0">
-          {isPending ? (
-            <SkeletonRows rows={5} />
-          ) : isError ? (
-            <EmptyState icon={CircleX} title="Couldn't load payments">Check your connection. The list retries on its own.</EmptyState>
-          ) : sorted.length ? (
-            <ListBox
-              aria-label="Payments"
-              selectionMode="single"
-              disallowEmptySelection
-              selectedKeys={selected ? [selected.key] : []}
-              onSelectionChange={(keys) => {
-                const k = [...(keys as Set<string>)][0];
-                if (k) setSelectedKey(k);
-              }}
-              items={sorted}
-              className="min-h-0 flex-1 divide-y divide-line overflow-y-auto outline-none"
-            >
-              {(o) => (
-                <ListBoxItem
-                  id={o.key}
-                  textValue={o.customer.name ?? o.customer.email}
-                  className="relative flex cursor-default px-4 py-3.5 outline-none data-focus-visible:bg-surface-2 data-hovered:bg-surface-2/60 data-selected:bg-surface-2 lg:data-selected:before:absolute lg:data-selected:before:inset-y-0 lg:data-selected:before:left-0 lg:data-selected:before:w-[3px] lg:data-selected:before:bg-accent"
-                >
-                  <QueueItem order={o} now={now} checkedAt={tab === 'review' ? marks[o.key] : undefined} showStatus={tab === 'all'} />
-                </ListBoxItem>
-              )}
-            </ListBox>
-          ) : (
-            <EmptyState icon={CheckCheck} title={tab === 'review' ? 'All caught up' : 'Nothing here'}>
-              {tab === 'review' ? 'No payments to review. New receipts appear here the moment they’re sent.' : 'No payments in this list yet.'}
-            </EmptyState>
-          )}
-          {tab === 'review' && sorted.length ? (
-            <div className="hidden items-center gap-3.5 border-t border-line bg-surface-2 px-4 py-2.5 text-xs text-fg-3 fine:flex">
-              <span className="flex items-center gap-1.5"><Kbd>J</Kbd><Kbd>K</Kbd> move</span>
-              <span className="flex items-center gap-1.5"><Kbd>L</Kbd> check later</span>
+          <div className="flex flex-wrap items-end gap-2">
+            <SearchField aria-label="Search payments" value={search} onChange={setSearch} className="relative min-w-[220px] flex-1 basis-full md:basis-[280px]">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-3" aria-hidden />
+              <Input placeholder="Search by customer name, email, or transfer ref..." className={cn(inputClass, 'h-10 pl-9 pr-8 touch:h-11 [&::-webkit-search-cancel-button]:hidden')} />
+              {search ? (
+                <AriaButton aria-label="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-fg-3 outline-none data-hovered:text-fg">
+                  <X className="size-4" aria-hidden />
+                </AriaButton>
+              ) : null}
+            </SearchField>
+            <Select label="Status" hideLabel options={[...STATUSES]} value={status} onChange={(s: StatusFilter) => setStatus(s)} className="min-w-[160px]" />
+            <Timeframe value={range} onChange={setRange} />
+            {filtersOn ? <IconButton icon={FilterX} label="Reset all filters" onPress={reset} /> : null}
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border border-line bg-surface">
+            {query.isError ? (
+              <div className="p-4">
+                <Notice tone="danger" icon={CircleX} title="Couldn't load payments" action={<Button size="sm" onPress={() => query.refetch()}>Retry</Button>}>
+                  Check your connection and try again.
+                </Notice>
+              </div>
+            ) : query.isPending ? (
+              <SkeletonRows rows={6} />
+            ) : orders.length === 0 ? (
+              <EmptyState
+                icon={Search}
+                title="No payments found"
+                action={filtersOn ? <Button size="sm" onPress={reset}>Clear all filters</Button> : undefined}
+              >
+                {filtersOn ? 'Try adjusting your search, status or date range.' : 'No payments have been recorded yet.'}
+              </EmptyState>
+            ) : (
+              <table className="w-full text-sm">
+                <thead className="hidden border-b border-line bg-surface-2 md:table-header-group">
+                  <tr className="text-left text-[11px] font-semibold uppercase tracking-[0.05em] text-fg-3">
+                    <th className={cn('px-5 py-3 font-semibold', split && 'hidden')}>Date</th>
+                    <th className="px-5 py-3 font-semibold">Customer</th>
+                    <th className={cn('px-5 py-3 font-semibold', split && 'hidden')}>Reference</th>
+                    <th className={cn('px-5 py-3 font-semibold', split && 'hidden')}>Plan</th>
+                    <th className="px-5 py-3 font-semibold">Amount</th>
+                    <th className={cn('px-5 py-3 font-semibold', split && 'hidden')}>Status</th>
+                    <th className="px-5 py-3 text-right font-semibold">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {orders.map((o) => {
+                    const chip = STATUS_CHIP[o.status];
+                    const active = o.key === selectedKey;
+                    const checked = marks[o.key];
+                    return (
+                      <tr key={o.key} className={cn('transition-colors', active ? 'bg-accent-soft/60' : 'hover:bg-surface-2/60')}>
+                        <td className={cn('hidden whitespace-nowrap px-5 py-3.5 text-fg-2 md:table-cell', split && 'md:hidden')}>{dayTime(o.submittedAt ?? o.createdAt)}</td>
+                        {/* On phones this column takes the spare width and truncates, so the row never overflows. */}
+                        <td className={cn('w-full max-w-0 py-3.5 pl-3 pr-2 md:px-5', !split && 'md:w-auto md:max-w-none')}>
+                          <p className="truncate font-semibold">{o.customer.name ?? 'Unknown customer'}</p>
+                          <p className="truncate text-xs text-fg-3">{o.customer.email}</p>
+                          <p className={cn('mt-1 truncate text-xs text-fg-2', !split && 'md:hidden')}>
+                            {o.purchases.map((p) => p.plan.title).join(' + ')} · {dayTime(o.submittedAt ?? o.createdAt)}
+                          </p>
+                          {split && status === 'all' && chip ? (
+                            <div className="mt-1.5">
+                              <Chip tone={chip.tone} icon={chip.icon}>{chip.label}</Chip>
+                            </div>
+                          ) : null}
+                          {o.hasDuplicateReceipt || ((o.latestReceipt?.version ?? 1) > 1 && o.status === 'PENDING_VERIFICATION') || checked ? (
+                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                              {o.hasDuplicateReceipt ? <Chip tone="danger" icon={Copy}>Same image as another order</Chip> : null}
+                              {(o.latestReceipt?.version ?? 1) > 1 && o.status === 'PENDING_VERIFICATION' ? <Chip tone="info" icon={RefreshCw}>New receipt</Chip> : null}
+                              {checked && o.status === 'PENDING_VERIFICATION' ? <Chip icon={Clock4}>Checked {time(new Date(checked))} · not in bank yet</Chip> : null}
+                            </div>
+                          ) : null}
+                        </td>
+                        <td className={cn('hidden px-5 py-3.5 md:table-cell', split && 'md:hidden')}>
+                          <span className="rounded-md border border-line bg-surface-2 px-2 py-1 font-mono text-xs text-fg-2">{o.reference}</span>
+                        </td>
+                        <td className={cn('hidden px-5 py-3.5 md:table-cell', split && 'md:hidden')}>
+                          <div className="flex flex-wrap gap-1">
+                            {o.purchases.map((p) => (
+                              <Chip key={p.id}>{p.plan.title}</Chip>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-2 py-3.5 font-display font-semibold md:px-5">{naira(o.totalKobo)}</td>
+                        <td className={cn('hidden whitespace-nowrap px-5 py-3.5 md:table-cell', split && 'md:hidden')}>
+                          {chip ? <Chip tone={chip.tone} icon={chip.icon}>{chip.label}</Chip> : o.status}
+                        </td>
+                        <td className="py-3.5 pl-1 pr-3 text-right md:px-5">
+                          <Button size="sm" variant={o.status === 'PENDING_VERIFICATION' ? 'primary' : 'ghost'} icon={Eye} onPress={() => setSelectedKey(o.key)} className="touch:h-11">
+                            Review
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          {query.hasNextPage ? (
+            <div className="flex justify-center">
+              <Button onPress={() => query.fetchNextPage()} isPending={query.isFetchingNextPage}>
+                Load older payments
+              </Button>
             </div>
           ) : null}
+          {orders.length ? <p className="hidden text-center text-xs text-fg-3 lg:block">J and K move between payments · Esc closes the review</p> : null}
         </div>
-
-        {split ? (
-          <section aria-label="Review" className="hidden min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-surface lg:flex">
-            {selected ? (
-              <>
-                <div className="flex items-center gap-3 border-b border-line px-5 py-3.5">
-                  <Avatar name={selected.customer.name ?? selected.customer.email} size="md" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-display text-[17px] font-semibold">{selected.customer.name ?? selected.customer.email}</p>
-                    <p className="truncate text-[13px] text-fg-2">
-                      {selected.customer.email} · Order {selected.reference}
-                    </p>
-                  </div>
-                  <span className="text-xs text-fg-3">
-                    {index + 1} of {sorted.length}
-                  </span>
-                </div>
-                {review}
-              </>
-            ) : (
-              <EmptyState icon={CheckCheck} title="Pick a payment">Choose one from the list to review it.</EmptyState>
-            )}
-          </section>
-        ) : null}
       </div>
 
-      {!split && selected ? (
-        <ResponsiveDialog
-          isOpen
-          onOpenChange={(o) => !o && setSelectedKey(null)}
-          title={selected.customer.name ?? selected.customer.email}
-          description={`Order ${selected.reference} · ${index + 1} of ${sorted.length}`}
-        >
-          <div className="flex min-h-full flex-col">{review}</div>
+      {/* The receipt review side panel. On smaller screens it's a sheet instead. */}
+      {split && selected ? (
+        <aside aria-label="Review payment" className="flex w-[480px] shrink-0 animate-panel-in flex-col border-l border-line bg-surface xl:w-[520px]">
+          <ReviewHeader order={selected} onClose={close} />
+          {review}
+        </aside>
+      ) : null}
+      {!wide && selected ? (
+        <ResponsiveDialog isOpen onOpenChange={(open) => !open && close()} title={selected.customer.name ?? 'Payment'} description={`Order ${selected.reference}`} width={640}>
+          {review}
         </ResponsiveDialog>
       ) : null}
     </div>

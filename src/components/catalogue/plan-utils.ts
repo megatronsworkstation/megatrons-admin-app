@@ -5,10 +5,10 @@ export type PlanTier = Plan['type'];
 export type PlanTypeRecord = Schemas['PlanType'];
 
 export const TIERS: { id: PlanTier; label: string }[] = [
-  { id: 'BASIC', label: 'Standard' },
+  { id: 'BASIC', label: 'Basic' },
   { id: 'VIP', label: 'VIP' },
   { id: 'CONFERENCE', label: 'Conference' },
-  { id: 'ADDON', label: 'Add-ons' },
+  { id: 'ADDON', label: 'Add-on' },
 ];
 
 export const tierLabel = (tier: PlanTier) => TIERS.find((t) => t.id === tier)?.label ?? tier;
@@ -23,6 +23,11 @@ export function splitPerks(perks: string | null | undefined): string[] {
 export function planLength(value: number, unit: Plan['durationUnit']): string {
   if (unit === 'HOURS') return `${value} hour${value === 1 ? '' : 's'}`;
   return `${value} visit day${value === 1 ? '' : 's'}`;
+}
+
+/** The Duration column: "4 hours", "10 days". */
+export function planDuration(value: number, unit: Plan['durationUnit']): string {
+  return `${value} ${unit === 'HOURS' ? 'hour' : 'day'}${value === 1 ? '' : 's'}`;
 }
 
 /** The fixed rule, in plain words. Multi-day passes only ever count the days the customer comes in. */

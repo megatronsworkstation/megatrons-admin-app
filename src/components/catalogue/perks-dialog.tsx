@@ -31,7 +31,7 @@ export function PerksDialog({ tier, isOpen, onOpenChange }: { tier: PlanTypeReco
     <ResponsiveDialog
       isOpen={isOpen}
       onOpenChange={onOpenChange}
-      title={`${tierLabel(tier.name)} perks`}
+      title={`Edit perks for ${tierLabel(tier.name)}`}
       description="Shown on every plan in this tier, in the app and at the desk."
       width={540}
       footer={

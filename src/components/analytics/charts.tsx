@@ -1,10 +1,12 @@
 'use client';
 
-import { BarChart3, Hourglass, Table2 } from 'lucide-react';
+import { Award, BarChart3, Hourglass, Table2 } from 'lucide-react';
 import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { IconButton } from '@/components/ui/button';
+import { Chip } from '@/components/ui/chip';
 import { Progress } from '@/components/ui/misc';
+import { naira } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 export interface BarDatum {
@@ -141,15 +143,18 @@ export function Bars({ data, height = 200, formatAxis, label }: { data: BarDatum
   );
 }
 
-/** Horizontal bars as plain HTML, with every value labelled directly. */
-export function RankedBars({ rows }: { rows: { label: string; value: number; display: string }[] }) {
+/** Horizontal bars as plain HTML, with every value labelled directly. The leader gets an award mark. */
+export function RankedBars({ rows, markFirst }: { rows: { label: string; value: number; display: string }[]; markFirst?: boolean }) {
   const max = Math.max(...rows.map((r) => r.value), 1);
   return (
     <ul className="space-y-3">
-      {rows.map((r) => (
+      {rows.map((r, i) => (
         <li key={r.label} className="space-y-1.5">
           <div className="flex items-baseline justify-between gap-3 text-[13px]">
-            <span className="truncate">{r.label}</span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              {markFirst && i === 0 ? <Award className="size-3.5 shrink-0 text-warning" aria-label="Most popular" /> : null}
+              <span className="truncate">{r.label}</span>
+            </span>
             <span className="shrink-0 tabular-nums text-fg-2">{r.display}</span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-surface-3">
@@ -158,5 +163,28 @@ export function RankedBars({ rows }: { rows: { label: string; value: number; dis
         </li>
       ))}
     </ul>
+  );
+}
+
+const RANK_TONE = ['text-warning', 'text-fg-2', 'text-accent-fg'];
+
+/** Ranked customers by spend: #1, #2, #3 stand out; the leader is marked "Top Spender". */
+export function TopCustomers({ rows }: { rows: { id: string; name: string; kobo: number; count: number }[] }) {
+  return (
+    <ol className="divide-y divide-line">
+      {rows.map((c, i) => (
+        <li key={c.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+          <span className={cn('w-7 shrink-0 font-display text-sm font-bold tabular-nums', RANK_TONE[i] ?? 'text-fg-3')}>#{i + 1}</span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium">{c.name}</p>
+            <p className="text-xs text-fg-3">
+              {c.count} {c.count === 1 ? 'purchase' : 'purchases'}
+            </p>
+          </div>
+          {i === 0 ? <Chip tone="warning" className="hidden sm:inline-flex">Top Spender</Chip> : null}
+          <span className="shrink-0 font-display text-sm font-semibold tabular-nums text-accent-fg">{naira(c.kobo)}</span>
+        </li>
+      ))}
+    </ol>
   );
 }

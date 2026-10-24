@@ -11,9 +11,9 @@ import { useTheme, type ThemeChoice } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 
 const THEMES: { id: ThemeChoice; label: string }[] = [
-  { id: 'brand', label: 'Brand' },
-  { id: 'dark', label: 'Dark' },
   { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
+  { id: 'brand', label: 'Brand' },
   { id: 'device', label: 'Device' },
 ];
 

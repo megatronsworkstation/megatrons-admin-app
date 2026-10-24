@@ -146,7 +146,8 @@ export function PaymentReview({ order, context, onDone, onCheckLater }: { order:
         : undefined;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    // Sized by its container: side panels and sheets stack the receipt above the details.
+    <div className="@container flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
         {receiptReplaced ? (
           <Notice tone="info" icon={RefreshCw} title={`${name} sent a new receipt ${receipt ? since(receipt.uploadedAt) : ''} ago.`}>
@@ -164,7 +165,7 @@ export function PaymentReview({ order, context, onDone, onCheckLater }: { order:
           </Notice>
         ) : null}
 
-        <div className={cn('grid gap-4', context === 'queue' && 'lg:grid-cols-[minmax(240px,300px)_1fr]')}>
+        <div className={cn('grid gap-4', context === 'queue' && '@3xl:grid-cols-[minmax(240px,300px)_1fr]')}>
           <ReceiptViewer purchaseId={purchase.id} receipt={receipt} height={context === 'queue' ? 420 : 300} />
 
           <div className="space-y-4">

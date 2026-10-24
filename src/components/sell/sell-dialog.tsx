@@ -100,7 +100,8 @@ function useSellForm({ onClose }: { onClose: () => void }) {
     setSaving(true);
     try {
       const c = await ensureCustomer();
-      notifyDone(`${firstName(c.name)} is saved`, 'They can buy a pass in the app, or here once desk sales are on.');
+      notifyDone(`${firstName(c.name)} is registered`, 'They can buy their plan in the app, or here once desk sales are on.');
+      onClose();
     } catch (e) {
       notifyError("Couldn't save the customer", e as never);
     } finally {
@@ -131,13 +132,12 @@ function useSellForm({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const amountLabel = method === 'CASH' ? `Take ${naira(due)}` : `Confirm ${naira(due)}`;
 
   return {
     body: (
       <div className="space-y-6 px-6 py-5">
         <section className="space-y-2.5">
-          <StepLabel n={1} hint="Phone first — we'll find them">Customer</StepLabel>
+          <StepLabel n={1} hint="We'll spot existing customers by phone">Customer</StepLabel>
           {picked ? (
             <div className="flex h-12 items-center gap-3 rounded-xl bg-accent-soft pl-3 pr-2">
               <Avatar name={picked.name ?? picked.email} size="sm" />
@@ -149,31 +149,30 @@ function useSellForm({ onClose }: { onClose: () => void }) {
               </Button>
             </div>
           ) : (
-            <div className="space-y-2.5">
-              <div className="grid gap-2.5 sm:grid-cols-[minmax(0,240px)_1fr]">
-                <TextField aria-label="Phone" type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={setPhone} placeholder="0803 555 4521" autoFocus />
-                {match ? (
-                  <div className="flex min-h-11 items-center gap-2.5 rounded-[10px] bg-accent-soft pl-2.5 pr-1.5">
-                    <Avatar name={match.name ?? match.email} size="xs" />
-                    <p className="min-w-0 flex-1 truncate text-[13px]">
-                      <span className="font-semibold">{match.name ?? match.email}</span> <span className="text-fg-2">has this number</span>
-                    </p>
-                    <Button size="sm" variant="primary" icon={Check} onPress={() => setPicked(match)}>
-                      Use
-                    </Button>
-                  </div>
-                ) : (
-                  <TextField aria-label="Name" value={name} onChange={setName} placeholder="Full name" autoComplete="off" />
-                )}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <TextField label="Full name *" value={name} onChange={setName} placeholder="Adaeze Nwosu" autoComplete="off" autoFocus className="sm:col-span-2" />
+              <div className="space-y-2">
+                <TextField label="Phone *" type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={setPhone} placeholder="080XXXXXXXX" />
+                {phone && !e164 && phone.replace(/\D/g, '').length >= 10 ? <p className="text-xs text-danger">That doesn&apos;t look like a Nigerian phone number.</p> : null}
               </div>
-              {!match ? <TextField aria-label="Email" type="email" inputMode="email" value={email} onChange={setEmail} placeholder="Email — for their account, receipts and app sign-in" /> : null}
-              {phone && !e164 && phone.replace(/\D/g, '').length >= 10 ? <p className="text-xs text-danger">That doesn&apos;t look like a Nigerian phone number.</p> : null}
+              <TextField label="Email *" type="email" inputMode="email" value={email} onChange={setEmail} placeholder="ada@example.com" description="For their account, receipts and app sign-in" />
+              {match ? (
+                <div className="flex min-h-11 items-center gap-2.5 rounded-[10px] bg-accent-soft pl-2.5 pr-1.5 sm:col-span-2">
+                  <Avatar name={match.name ?? match.email} size="xs" />
+                  <p className="min-w-0 flex-1 truncate text-[13px]">
+                    <span className="font-semibold">{match.name ?? match.email}</span> <span className="text-fg-2">already has this number</span>
+                  </p>
+                  <Button size="sm" variant="primary" icon={Check} onPress={() => setPicked(match)}>
+                    Use
+                  </Button>
+                </div>
+              ) : null}
             </div>
           )}
         </section>
 
         <section className="space-y-2.5">
-          <StepLabel n={2}>Pass</StepLabel>
+          <StepLabel n={2}>Initial plan</StepLabel>
           {plans.isPending ? (
             <Skeleton className="h-28 w-full" />
           ) : (
@@ -278,7 +277,7 @@ function useSellForm({ onClose }: { onClose: () => void }) {
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
         {!DESK_SALES_ENABLED ? (
           <Notice tone="neutral" icon={Info} title="Taking payment here needs an API update" className="py-2.5 md:flex-1">
-            You can save a new customer now. To sell, ask them to buy in the app for now.
+            Register them now. They can buy their plan in the app until then.
           </Notice>
         ) : (
           <div className="min-w-0 md:flex-1">
@@ -287,19 +286,21 @@ function useSellForm({ onClose }: { onClose: () => void }) {
           </div>
         )}
         <div className="flex gap-2 max-md:[&>*]:flex-1">
-          {!picked && newCustomerReady && !DESK_SALES_ENABLED ? (
-            <Button icon={UserPlus} isPending={saving} onPress={saveCustomerOnly}>
-              Save customer
-            </Button>
-          ) : null}
+          <Button onPress={onClose}>Cancel</Button>
           {DESK_SALES_ENABLED ? (
-            <Button isDisabled={!ready || saving} onPress={() => sell(false)}>
-              Sell only
+            <>
+              <Button isDisabled={!ready || saving} onPress={() => sell(false)}>
+                {picked ? 'Sell only' : 'Register only'}
+              </Button>
+              <Button variant="primary" icon={LogIn} isDisabled={!ready} isPending={saving} onPress={() => sell(true)}>
+                {picked ? 'Sell & Check In' : 'Register & Check In'}
+              </Button>
+            </>
+          ) : (
+            <Button variant="primary" icon={UserPlus} isDisabled={!!picked || !newCustomerReady} isPending={saving} onPress={saveCustomerOnly}>
+              Register customer
             </Button>
-          ) : null}
-          <Button variant="primary" icon={LogIn} isDisabled={!DESK_SALES_ENABLED || !ready} isPending={saving && DESK_SALES_ENABLED} onPress={() => sell(true)}>
-            {amountLabel} & check in
-          </Button>
+          )}
         </div>
       </div>
     ),
@@ -316,12 +317,12 @@ function SellContent({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Sell a pass at the desk: phone, pass, payment, then one tap. */
+/** The original Walk-In Registration: register a walk-in, pick their first plan, take payment, check in. */
 export function SellDialog() {
   const [open, setOpen] = useSellParam();
   const close = () => setOpen(false);
   return (
-    <ResponsiveDialog isOpen={open} onOpenChange={(o) => (o ? setOpen(true) : close())} title="Sell a pass" description="Phone, pass, payment — then one tap." width={820}>
+    <ResponsiveDialog isOpen={open} onOpenChange={(o) => (o ? setOpen(true) : close())} title="Walk-In Registration" description="Register a new customer at the front desk" width={820}>
       <div className="flex min-h-0 flex-col">{open ? <SellContent onClose={close} /> : null}</div>
     </ResponsiveDialog>
   );

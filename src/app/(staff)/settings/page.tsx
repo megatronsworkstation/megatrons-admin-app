@@ -1,172 +1,88 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, ChevronLeft, ChevronRight, DoorClosed, DoorOpen, LifeBuoy, Palette, RotateCcw, ShieldCheck, TriangleAlert, Landmark, Check, type LucideIcon } from 'lucide-react';
+import { Calendar, Check, Save, SlidersHorizontal, TriangleAlert, Undo2 } from 'lucide-react';
 import { parseAsStringLiteral, useQueryState } from 'nuqs';
 import { useEffect, useMemo, useState } from 'react';
-import { Button as AriaButton } from 'react-aria-components';
-import { AppearanceSection, BankSection, HoursSection, RulesSection, SupportSection } from '@/components/settings/sections';
-import { badDays, changedSections, fromConfig, SECTION_LABELS, toPatch, validEmail, type Draft, type Override, type SectionId } from '@/components/settings/draft';
+import { Tab, TabList, TabPanel, Tabs } from 'react-aria-components';
+import {
+  activeAccount,
+  badDays,
+  changedSections,
+  digitsOnly,
+  fromConfig,
+  SECTION_LABELS,
+  SECTION_TAB,
+  toPatch,
+  validAccountNumber,
+  validEmail,
+  type Draft,
+  type Override,
+  type SectionId,
+} from '@/components/settings/draft';
+import { Appearance, BankAccount, DayCounting, LatePolicy, Overrides, SupportContacts, TodayCard, WeeklyHours } from '@/components/settings/sections';
 import { Button } from '@/components/ui/button';
-import { Notice, SectionLabel, Skeleton } from '@/components/ui/misc';
+import { Chip } from '@/components/ui/chip';
+import { Notice, Skeleton } from '@/components/ui/misc';
 import { ResponsiveDialog } from '@/components/ui/overlay';
 import { notifyDone, notifyError } from '@/lib/actions';
-import { $api, type Schemas } from '@/lib/api/client';
-import { useShell } from '@/lib/device';
-import { time } from '@/lib/format';
+import { $api } from '@/lib/api/client';
 import { useConfig } from '@/lib/queries';
-import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 
-const SECTIONS = ['hours', 'rules', 'bank', 'support', 'appearance'] as const;
-const ICONS: Record<SectionId, LucideIcon> = { hours: CalendarClock, rules: ShieldCheck, bank: Landmark, support: LifeBuoy, appearance: Palette };
+const TABS = ['schedule', 'policies'] as const;
+type TabId = (typeof TABS)[number];
 
-function withoutToday(list: Override[], today: string) {
-  return list.filter((o) => o.date !== today);
-}
+const tabClass = cn(
+  '-mb-px flex h-11 cursor-default items-center gap-2 border-b-2 border-transparent px-0.5 text-sm font-medium text-fg-2 outline-none transition-colors',
+  'data-hovered:text-fg data-selected:border-accent data-selected:font-semibold data-selected:text-fg data-focus-visible:ring-2 data-focus-visible:ring-accent',
+);
 
-function TodayCard({
-  config,
-  onClose,
-  onReopen,
-  pending,
-}: {
-  config: Schemas['AdminConfig'];
-  onClose: () => void;
-  onReopen: () => void;
-  pending: boolean;
-}) {
-  const [confirm, setConfirm] = useState(false);
-  const today = config.today;
-  const closedOverride = (config.schedule.overrides ?? []).find((o) => o.date === today.date && o.closed === true);
+const withoutToday = (list: Override[], today: string) => list.filter((o) => o.date !== today);
 
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-line bg-surface p-4">
-      {closedOverride ? <DoorClosed className="size-5 text-danger" aria-hidden /> : <DoorOpen className={cn('size-5', today.open ? 'text-success' : 'text-fg-3')} aria-hidden />}
-      <div className="min-w-0 flex-1">
-        <p className="text-[15px] font-semibold">
-          {closedOverride ? 'Closed today' : today.open ? `Open today · ${time(today.opensAt)} – ${time(today.closesAt)}` : 'Closed today (weekly hours)'}
-        </p>
-        <p className="text-[13px] text-fg-2">
-          {closedOverride
-            ? `Check-in is off for the rest of today${typeof closedOverride.note === 'string' && closedOverride.note ? `: ${closedOverride.note}` : '.'}`
-            : today.open
-              ? 'Power cut or emergency? Close now and check-in stops straight away.'
-              : 'Change the weekly hours below if that’s wrong.'}
-        </p>
-      </div>
-      {closedOverride ? (
-        <Button icon={RotateCcw} isPending={pending} onPress={onReopen}>
-          Reopen today
-        </Button>
-      ) : today.open ? (
-        <Button variant="danger-soft" icon={DoorClosed} onPress={() => setConfirm(true)}>
-          Close today now…
-        </Button>
-      ) : null}
-      <ResponsiveDialog
-        isOpen={confirm}
-        onOpenChange={setConfirm}
-        title="Close for the rest of today?"
-        width={500}
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button onPress={() => setConfirm(false)}>Stay open</Button>
-            <Button
-              variant="danger-solid"
-              icon={DoorClosed}
-              isPending={pending}
-              onPress={() => {
-                onClose();
-                setConfirm(false);
-              }}
-            >
-              Close today
-            </Button>
-          </div>
-        }
-      >
-        <div className="space-y-3 px-6 py-5 text-sm leading-relaxed text-fg-2">
-          <p>Check-in stops straight away and the app shows you&apos;re closed today. This is saved right now, separately from any other changes.</p>
-          <p>Passes that already started keep the end times they were given. You can reopen later today.</p>
-        </div>
-      </ResponsiveDialog>
-    </div>
-  );
-}
-
-function SectionContent({ id, draft, update, config, onCloseToday, onReopenToday, todayPending }: {
-  id: SectionId;
-  draft: Draft;
-  update: (fn: (d: Draft) => Draft) => void;
-  config: Schemas['AdminConfig'];
-  onCloseToday: () => void;
-  onReopenToday: () => void;
-  todayPending: boolean;
-}) {
-  switch (id) {
-    case 'hours':
-      return (
-        <div className="space-y-8">
-          <TodayCard config={config} onClose={onCloseToday} onReopen={onReopenToday} pending={todayPending} />
-          <HoursSection draft={draft} update={update} today={config.today.date} />
-        </div>
-      );
-    case 'rules':
-      return <RulesSection draft={draft} update={update} />;
-    case 'bank':
-      return <BankSection draft={draft} update={update} />;
-    case 'support':
-      return <SupportSection draft={draft} update={update} />;
-    case 'appearance':
-      return <AppearanceSection />;
+/** Things that stop a save, each with the tab where it's fixed. */
+function problems(draft: Draft, saved: Draft, again: string, changed: SectionId[]): { tab: TabId; text: string }[] {
+  const out: { tab: TabId; text: string }[] = [];
+  if (badDays(draft).length) out.push({ tab: 'schedule', text: 'Some days close before they open.' });
+  if (!validEmail(draft.support.email)) out.push({ tab: 'policies', text: "The support email doesn't look right." });
+  if (changed.includes('bank')) {
+    const a = activeAccount(draft);
+    if (!a || a.bankName.trim().length < 2 || a.accountName.trim().length < 2 || !validAccountNumber(a.accountNumber)) {
+      out.push({ tab: 'policies', text: 'The bank account needs a bank name, an account name and a 10-digit account number.' });
+    } else if (digitsOnly(a.accountNumber) !== digitsOnly(activeAccount(saved)?.accountNumber ?? '') && digitsOnly(again) !== digitsOnly(a.accountNumber)) {
+      out.push({ tab: 'policies', text: 'Type the new account number a second time to confirm it.' });
+    }
   }
+  return out;
 }
 
-function UnsavedBar({ changed, blocked, saving, onDiscard, onSave }: { changed: SectionId[]; blocked: string | null; saving: boolean; onDiscard: () => void; onSave: () => void }) {
-  return (
-    <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+92px)] z-30 mt-6 md:bottom-4">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-line-strong bg-surface-3 py-2.5 pl-4 pr-2.5 shadow-xl">
-        <span className="size-2 rounded-full bg-accent" aria-hidden />
-        <p className="min-w-0 flex-1 text-sm">
-          <span className="font-semibold">Unsaved changes:</span> <span className="text-fg-2">{changed.map((c) => SECTION_LABELS[c]).join(', ')}</span>
-          {blocked ? <span className="block text-xs text-danger">{blocked}</span> : null}
-        </p>
-        <Button variant="ghost" onPress={onDiscard} isDisabled={saving}>
-          Discard
-        </Button>
-        <Button variant="primary" icon={Check} onPress={onSave} isPending={saving} isDisabled={!!blocked}>
-          Save changes
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function ListRow({ icon: Icon, label, value, onPress, highlight }: { icon: LucideIcon; label: string; value?: string; onPress: () => void; highlight?: boolean }) {
-  return (
-    <AriaButton
-      onPress={onPress}
-      className="flex min-h-[56px] w-full cursor-default items-center gap-3 px-3.5 text-left outline-none data-focus-visible:bg-surface-2 data-pressed:bg-surface-2"
-    >
-      <span className={cn('flex size-[30px] items-center justify-center rounded-lg', highlight ? 'bg-accent' : 'bg-surface-3')}>
-        <Icon className={cn('size-[17px]', highlight ? 'text-on-accent' : 'text-fg-2')} aria-hidden />
-      </span>
-      <span className="flex-1 text-[15px] font-medium">{label}</span>
-      {value ? <span className="max-w-[45%] truncate text-sm text-fg-3">{value}</span> : null}
-      <ChevronRight className="size-[18px] text-fg-3" aria-hidden />
-    </AriaButton>
-  );
+/** One line per changed section for the confirmation, like his summary box. */
+function summary(id: SectionId, draft: Draft): string {
+  switch (id) {
+    case 'hours': {
+      const upcoming = draft.overrides.length;
+      return `Weekly hours and ${upcoming} holiday override${upcoming === 1 ? '' : 's'}`;
+    }
+    case 'rules':
+      return draft.lateHourlyPolicy === 'ALLOW_SHORTENED_WITH_ACK' ? 'Allow late check-in with agreement' : 'Block late check-in';
+    case 'bank': {
+      const a = activeAccount(draft);
+      return a ? `${a.bankName.trim()} · ${digitsOnly(a.accountNumber)} · ${a.accountName.trim()}` : 'No account';
+    }
+    case 'support':
+      return [draft.support.email, draft.support.phone, draft.support.whatsapp].map((v) => v.trim()).filter(Boolean).join(' · ') || 'No contacts';
+  }
 }
 
 export default function SettingsPage() {
   const client = useQueryClient();
   const configQuery = useConfig();
   const config = configQuery.data;
-  const shell = useShell();
-  const { theme } = useTheme();
-  const [section, setSection] = useQueryState('section', parseAsStringLiteral(SECTIONS).withOptions({ history: 'push' }));
+  const [tab, setTab] = useQueryState('tab', parseAsStringLiteral(TABS).withDefault('schedule'));
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [again, setAgain] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  const [showProblems, setShowProblems] = useState(false);
   const save = $api.useMutation('patch', '/v1/admin/config');
   const configKey = $api.queryOptions('get', '/v1/admin/config', {}).queryKey;
 
@@ -174,14 +90,9 @@ export default function SettingsPage() {
   const current = draft ?? saved;
   const changed = saved && current ? changedSections(saved, current) : [];
   const dirty = changed.length > 0;
-  const blocked = current
-    ? badDays(current).length
-      ? 'Some days close before they open.'
-      : !validEmail(current.support.email)
-        ? 'The support email needs fixing.'
-        : null
-    : null;
+  const blocking = saved && current ? problems(current, saved, again, changed) : [];
 
+  // Extra: warn before leaving the page with unsaved changes.
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -195,19 +106,38 @@ export default function SettingsPage() {
       return base ? fn(base) : d;
     });
 
+  function discard() {
+    setDraft(null);
+    setAgain('');
+    setShowProblems(false);
+  }
+
+  /** His flow: Save Changes checks the form, then asks for confirmation. */
+  function requestSave() {
+    if (blocking.length) {
+      setShowProblems(true);
+      setTab(blocking[0].tab === 'schedule' ? null : blocking[0].tab);
+      return;
+    }
+    setShowProblems(false);
+    setConfirming(true);
+  }
+
   async function saveAll() {
     if (!saved || !current || !config) return;
     try {
+      // Only changed sections go to the API, and never dayCountingMode (see draft.ts).
       const next = await save.mutateAsync({ body: toPatch(saved, current, config.support) });
       client.setQueryData(configKey, next);
-      setDraft(null);
+      discard();
+      setConfirming(false);
       notifyDone('Settings saved', 'Live now for staff and customers.');
     } catch (e) {
       notifyError("Couldn't save the settings", e as never);
     }
   }
 
-  /** Close/reopen today saves straight away, on top of what's saved, without the draft. */
+  /** Extra: close or reopen today, saved straight away on top of what's saved, without touching the draft. */
   async function setToday(closed: boolean) {
     if (!saved || !config) return;
     const today = config.today.date;
@@ -226,7 +156,7 @@ export default function SettingsPage() {
 
   if (configQuery.isError) {
     return (
-      <div className="mx-auto max-w-[760px] px-4 py-6 md:px-7">
+      <div className="mx-auto max-w-[960px] px-4 py-6 md:px-7">
         <Notice tone="danger" icon={TriangleAlert} title="Couldn't load the settings" action={<Button size="sm" onPress={() => configQuery.refetch()}>Retry</Button>}>
           Check your connection and try again.
         </Notice>
@@ -234,101 +164,132 @@ export default function SettingsPage() {
     );
   }
 
-  if (!config || !current) {
+  if (!config || !current || !saved) {
     return (
       <div className="mx-auto max-w-[960px] space-y-4 px-4 py-6 md:px-7">
         <Skeleton className="h-8 w-40" />
-        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-10 w-72" />
         <Skeleton className="h-72 w-full" />
       </div>
     );
   }
 
-  const content = (id: SectionId) => (
-    <SectionContent id={id} draft={current} update={update} config={config} onCloseToday={() => setToday(true)} onReopenToday={() => setToday(false)} todayPending={save.isPending} />
-  );
-  const bar = dirty ? <UnsavedBar changed={changed} blocked={blocked} saving={save.isPending} onDiscard={() => setDraft(null)} onSave={saveAll} /> : null;
-
-  if (shell === 'desktop') {
-    const active: SectionId = section ?? 'hours';
-    return (
-      <div className="mx-auto flex max-w-[1080px] gap-8 px-7 pb-8 pt-6">
-        <nav aria-label="Settings sections" className="w-56 shrink-0 space-y-0.5">
-          <h1 className="mb-4 font-display text-[26px] font-semibold tracking-tight">Settings</h1>
-          {SECTIONS.map((id) => {
-            const Icon = ICONS[id];
-            const on = id === active;
-            return (
-              <AriaButton
-                key={id}
-                onPress={() => setSection(id)}
-                aria-current={on ? 'page' : undefined}
-                className={cn(
-                  'flex h-9 w-full cursor-default items-center gap-2.5 rounded-lg px-2.5 text-left text-sm outline-none data-focus-visible:ring-2 data-focus-visible:ring-accent',
-                  on ? 'bg-surface-2 font-semibold text-fg' : 'font-medium text-fg-2 data-hovered:bg-surface-2/60 data-hovered:text-fg',
-                )}
-              >
-                <Icon className={cn('size-[17px]', on ? 'text-accent-fg' : 'text-fg-3')} aria-hidden />
-                <span className="flex-1">{SECTION_LABELS[id]}</span>
-                {changed.includes(id) ? <span className="size-1.5 rounded-full bg-accent" aria-label="Unsaved" /> : null}
-              </AriaButton>
-            );
-          })}
-        </nav>
-        <div className="min-w-0 max-w-[760px] flex-1 pt-[52px]">
-          {content(active)}
-          {bar}
-        </div>
-      </div>
-    );
-  }
-
-  if (section) {
-    return (
-      <div className="mx-auto max-w-[760px] px-4 pb-8 pt-[max(8px,env(safe-area-inset-top))] md:px-7 md:pt-5">
-        <AriaButton
-          onPress={() => setSection(null)}
-          className="-ml-1.5 flex h-11 cursor-default items-center gap-0.5 rounded-lg pr-2 text-base text-accent-fg outline-none data-focus-visible:ring-2 data-focus-visible:ring-accent"
-        >
-          <ChevronLeft className="size-6" aria-hidden /> Settings
-        </AriaButton>
-        <h1 className="mb-5 mt-1 font-display text-[26px] font-semibold tracking-tight">{SECTION_LABELS[section]}</h1>
-        {content(section)}
-        {bar}
-      </div>
-    );
-  }
-
-  const today = config.today;
-  const closedToday = (config.schedule.overrides ?? []).some((o) => o.date === today.date && o.closed === true);
-  const activeAccount = current.destinations.find((d) => d.active);
-  const groups: { title: string; rows: { id: SectionId; value?: string }[] }[] = [
-    {
-      title: 'Workspace',
-      rows: [
-        { id: 'hours', value: closedToday || !today.open ? 'Closed today' : `Open till ${time(today.closesAt)}` },
-        { id: 'rules', value: current.lateHourlyPolicy === 'BLOCK_LATE_ACTIVATION' ? "Late: don't start" : 'Late: less time' },
-        { id: 'bank', value: activeAccount ? `${activeAccount.bankName} ••• ${activeAccount.accountNumber.slice(-4)}` : 'Not set' },
-        { id: 'support', value: current.support.email || current.support.phone || 'Not set' },
-      ],
-    },
-    { title: 'This device', rows: [{ id: 'appearance', value: theme.charAt(0).toUpperCase() + theme.slice(1) }] },
-  ];
+  const unsavedIn = (t: TabId) => changed.some((c) => SECTION_TAB[c] === t);
+  const dot = <span className="size-1.5 rounded-full bg-accent" aria-label="Unsaved changes" />;
 
   return (
-    <div className="mx-auto max-w-[760px] space-y-6 px-4 pb-8 pt-[max(12px,env(safe-area-inset-top))] md:px-7 md:pt-6">
-      <h1 className="font-display text-[30px] font-semibold tracking-tight md:text-[26px]">Settings</h1>
-      {groups.map((g) => (
-        <section key={g.title} className="space-y-2">
-          <SectionLabel className="px-1">{g.title}</SectionLabel>
-          <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
-            {g.rows.map((r) => (
-              <ListRow key={r.id} icon={ICONS[r.id]} label={SECTION_LABELS[r.id]} value={changed.includes(r.id) ? 'Unsaved' : r.value} onPress={() => setSection(r.id)} highlight={r.id === 'hours'} />
+    <div className="mx-auto max-w-[960px] space-y-5 px-4 pb-8 pt-[max(12px,env(safe-area-inset-top))] md:px-7 md:pt-6">
+      <header className="flex flex-wrap items-end gap-3">
+        <div className="min-w-0 flex-1">
+          <h1 className="font-display text-[30px] font-semibold tracking-tight md:text-[26px]">Settings</h1>
+          <p className="mt-0.5 text-[13px] text-fg-2">Opening hours, check-in policies, the receiving bank account and support details.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          {dirty ? (
+            <>
+              <Chip tone="accent">Unsaved changes</Chip>
+              <Button variant="ghost" icon={Undo2} onPress={discard} isDisabled={save.isPending} className="max-md:hidden">
+                Discard
+              </Button>
+            </>
+          ) : null}
+          <Button variant="primary" icon={Save} onPress={requestSave} isDisabled={!dirty} isPending={save.isPending && confirming} className="max-md:h-11">
+            Save changes
+          </Button>
+        </div>
+      </header>
+
+      {showProblems && blocking.length ? (
+        <Notice tone="danger" icon={TriangleAlert} title="Fix these before saving">
+          <ul className="list-disc space-y-0.5 pl-4">
+            {blocking.map((p) => (
+              <li key={p.text}>{p.text}</li>
             ))}
+          </ul>
+        </Notice>
+      ) : null}
+
+      <Tabs selectedKey={tab} onSelectionChange={(k) => setTab(k === 'policies' ? 'policies' : null)}>
+        <TabList aria-label="Settings" className="flex gap-6 border-b border-line">
+          <Tab id="schedule" className={tabClass}>
+            <Calendar className="size-4" aria-hidden />
+            Schedule
+            {current.overrides.length ? <span className="rounded-full bg-surface-3 px-1.5 text-[11px] font-semibold text-fg-2">{current.overrides.length}</span> : null}
+            {unsavedIn('schedule') ? dot : null}
+          </Tab>
+          <Tab id="policies" className={tabClass}>
+            <SlidersHorizontal className="size-4" aria-hidden />
+            Policies & support
+            {unsavedIn('policies') ? dot : null}
+          </Tab>
+        </TabList>
+
+        <TabPanel id="schedule" className="space-y-10 pt-6 outline-none">
+          <TodayCard config={config} onClose={() => setToday(true)} onReopen={() => setToday(false)} pending={save.isPending && !confirming} />
+          <WeeklyHours draft={current} update={update} />
+          <Overrides draft={current} update={update} today={config.today.date} />
+        </TabPanel>
+
+        <TabPanel id="policies" className="space-y-8 pt-6 outline-none">
+          <DayCounting />
+          <div className="border-t border-line" />
+          <LatePolicy draft={current} update={update} />
+          <div className="border-t border-line" />
+          <BankAccount draft={current} update={update} savedNumber={activeAccount(saved)?.accountNumber ?? ''} again={again} setAgain={setAgain} />
+          <div className="border-t border-line" />
+          <SupportContacts draft={current} update={update} />
+          <Appearance />
+        </TabPanel>
+      </Tabs>
+
+      {/* Phone: the header scrolls away, so unsaved changes keep a save bar above the tab bar. */}
+      {dirty ? (
+        <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+92px)] z-30 md:hidden">
+          <div className="flex items-center gap-2 rounded-2xl border border-line-strong bg-surface-3 py-2 pl-4 pr-2 shadow-xl">
+            <p className="min-w-0 flex-1 truncate text-sm font-semibold">Unsaved changes</p>
+            <Button variant="ghost" onPress={discard} isDisabled={save.isPending}>
+              Discard
+            </Button>
+            <Button variant="primary" icon={Save} onPress={requestSave}>
+              Save
+            </Button>
           </div>
-        </section>
-      ))}
-      {bar}
+        </div>
+      ) : null}
+
+      <ResponsiveDialog
+        isOpen={confirming}
+        onOpenChange={(o) => !save.isPending && setConfirming(o)}
+        title="Save these changes?"
+        description="They take effect straight away for staff and customers."
+        width={520}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onPress={() => setConfirming(false)} isDisabled={save.isPending}>
+              Cancel
+            </Button>
+            <Button variant="primary" icon={Check} onPress={saveAll} isPending={save.isPending}>
+              Yes, save changes
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4 px-6 py-5">
+          <dl className="divide-y divide-line rounded-xl border border-line">
+            {changed.map((id) => (
+              <div key={id} className="px-3.5 py-2.5">
+                <dt className="text-xs text-fg-3">{SECTION_LABELS[id]}</dt>
+                <dd className="mt-0.5 break-words text-sm font-medium">{summary(id, current)}</dd>
+              </div>
+            ))}
+          </dl>
+          {changed.includes('bank') ? (
+            <Notice tone="warning" icon={TriangleAlert} title="New orders use the new bank account">
+              Orders placed before keep the account they were given.
+            </Notice>
+          ) : null}
+        </div>
+      </ResponsiveDialog>
     </div>
   );
 }

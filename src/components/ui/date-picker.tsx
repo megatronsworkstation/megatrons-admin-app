@@ -21,9 +21,11 @@ import { cn } from '@/lib/utils';
 const navButton =
   'flex size-8 cursor-default items-center justify-center rounded-lg text-fg-2 outline-none data-hovered:bg-surface-3 data-focus-visible:ring-2 data-focus-visible:ring-accent touch:size-11';
 
-/** Pick a date: type it, or open the calendar. */
+/** Pick a date: type it, or open the calendar. The label can be hidden in compact filter rows. */
 export function DatePicker({
   label,
+  hideLabel,
+  compact,
   value,
   onChange,
   minValue,
@@ -31,6 +33,9 @@ export function DatePicker({
   errorMessage,
 }: {
   label: string;
+  hideLabel?: boolean;
+  /** Filter-row height (40px) instead of a form field's 44px. */
+  compact?: boolean;
   value: CalendarDate | null;
   onChange: (value: CalendarDate | null) => void;
   minValue?: CalendarDate;
@@ -39,14 +44,15 @@ export function DatePicker({
 }) {
   return (
     <AriaDatePicker value={value} onChange={onChange} minValue={minValue} isInvalid={isInvalid} className="flex flex-col gap-1.5">
-      <Label className="text-[13px] font-medium text-fg-2">{label}</Label>
+      <Label className={cn('text-[13px] font-medium text-fg-2', hideLabel && 'sr-only')}>{label}</Label>
       <Group
         className={cn(
-          'flex h-11 items-center rounded-[10px] border border-line-strong bg-surface pl-3 pr-1 touch:h-12',
+          'flex items-center rounded-[10px] border border-line-strong bg-surface pl-3 pr-1',
+          compact ? 'h-10 touch:h-11' : 'h-11 touch:h-12',
           'data-focus-within:border-accent data-focus-within:ring-1 data-focus-within:ring-accent data-invalid:border-danger',
         )}
       >
-        <DateInput className="flex flex-1 text-[15px] touch:text-base">
+        <DateInput className={cn('flex flex-1 touch:text-base', compact ? 'text-sm' : 'text-[15px]')}>
           {(segment) => (
             <DateSegment
               segment={segment}

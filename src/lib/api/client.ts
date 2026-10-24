@@ -17,7 +17,8 @@ const idempotency: Middleware = {
   },
 };
 
-export const api = createFetchClient<paths>({ baseUrl: API_BASE, credentials: 'include' });
+// fetch is looked up per call (not captured once), so the development mock API can intercept it.
+export const api = createFetchClient<paths>({ baseUrl: API_BASE, credentials: 'include', fetch: (input) => globalThis.fetch(input) });
 api.use(idempotency);
 
 export const $api = createQueryClient(api);

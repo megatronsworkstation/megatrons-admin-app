@@ -6,13 +6,13 @@ export type ThemeChoice = 'brand' | 'dark' | 'light' | 'device';
 const KEY = 'mg-theme';
 
 /** Runs in <head> before first paint so there is no flash of the wrong theme. */
-export const themeScript = `(function(){try{var t=localStorage.getItem("${KEY}")||"brand";if(t==="device")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`;
+export const themeScript = `(function(){try{var t=localStorage.getItem("${KEY}")||"light";if(t==="device")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`;
 
 function read(): ThemeChoice {
   try {
-    return (localStorage.getItem(KEY) as ThemeChoice) || 'brand';
+    return (localStorage.getItem(KEY) as ThemeChoice) || 'light';
   } catch {
-    return 'brand';
+    return 'light';
   }
 }
 
@@ -32,7 +32,7 @@ export function useTheme() {
       return () => listeners.delete(fn);
     },
     read,
-    () => 'brand' as ThemeChoice,
+    () => 'light' as ThemeChoice,
   );
   const setTheme = useCallback((choice: ThemeChoice) => {
     try {

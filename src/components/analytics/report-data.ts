@@ -13,8 +13,8 @@ type Session = Schemas['AdminSession'];
 
 /** Minimum data before a figure is shown instead of "not enough data yet". */
 export const NEEDS = {
-  busiestHoursDays: 14,
-  verifySamples: 5,
+  peakCheckIns: 20,
+  staySamples: 5,
   revenueDays: 2,
 } as const;
 
@@ -92,37 +92,32 @@ export function useCheckInsByDay(days: string[], today: string) {
   });
 }
 
-export function useAllActiveSessions() {
+/** Sessions started between `from` and `to` (inclusive business dates), running or ended. */
+export function useSessionsStarted(from: string, to: string) {
   return useQuery({
-    queryKey: ['get', '/v1/admin/sessions/active', { report: 'all' }],
+    queryKey: ['get', '/v1/admin/sessions', { report: { from, to } }],
     staleTime: 60_000,
-    queryFn: ({ signal }) =>
-      allPages<Session>(async (cursor) => {
-        const { data, error } = await api.GET('/v1/admin/sessions/active', {
-          params: { query: { limit: 100, ...(cursor ? { cursor } : {}) } },
+    queryFn: async ({ signal }) => {
+      const result = await allPages<Session>(async (cursor) => {
+        const { data, error } = await api.GET('/v1/admin/sessions', {
+          params: { query: { startedFrom: from, startedTo: to, limit: 100, order: 'desc', ...(cursor ? { cursor } : {}) } },
           signal,
         });
         if (error || !data) throw error ?? new Error('No data');
         return data;
-      }),
+      });
+      // Some API versions ignore the date filter; apply it here too.
+      return { ...result, items: result.items.filter((s) => (s.startBusinessDate || dateOf(s.startedAt)) >= from && (s.startBusinessDate || dateOf(s.startedAt)) <= to) };
+    },
   });
 }
-
-const median = (xs: number[]) => {
-  if (!xs.length) return null;
-  const s = [...xs].sort((a, b) => a - b);
-  const m = Math.floor(s.length / 2);
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-};
 
 export interface RevenueFigures {
   totalKobo: number;
   prevKobo: number;
   byDay: { date: string; kobo: number }[];
   planMix: { title: string; count: number; kobo: number }[];
-  verifyMinutes: number | null;
-  verifySamples: number;
-  slowVerifies: number;
+  topCustomers: { id: string; name: string; kobo: number; count: number }[];
 }
 
 export function useRevenueFigures(range: Range, purchases: Purchase[] | undefined): RevenueFigures | null {
@@ -130,9 +125,9 @@ export function useRevenueFigures(range: Range, purchases: Purchase[] | undefine
     if (!purchases) return null;
     const byDay = new Map(range.days.map((d) => [d, 0]));
     const mix = new Map<string, { title: string; count: number; kobo: number }>();
+    const spend = new Map<string, { id: string; name: string; kobo: number; count: number }>();
     let totalKobo = 0;
     let prevKobo = 0;
-    const waits: number[] = [];
     for (const p of purchases) {
       if (!p.reviewedAt) continue;
       const d = dateOf(p.reviewedAt);
@@ -144,40 +139,36 @@ export function useRevenueFigures(range: Range, purchases: Purchase[] | undefine
       m.count += 1;
       m.kobo += p.expectedAmountKobo;
       mix.set(p.plan.title, m);
-      if (p.submittedAt) waits.push((new Date(p.reviewedAt).getTime() - new Date(p.submittedAt).getTime()) / 60_000);
+      const c = spend.get(p.customer.id) ?? { id: p.customer.id, name: p.customer.name ?? p.customer.email, kobo: 0, count: 0 };
+      c.kobo += p.expectedAmountKobo;
+      c.count += 1;
+      spend.set(p.customer.id, c);
     }
     return {
       totalKobo,
       prevKobo,
       byDay: [...byDay].map(([date, kobo]) => ({ date, kobo })),
-      planMix: [...mix.values()].sort((a, b) => b.count - a.count),
-      verifyMinutes: median(waits.filter((w) => w >= 0)),
-      verifySamples: waits.length,
-      slowVerifies: waits.filter((w) => w > 240).length,
+      planMix: [...mix.values()].sort((a, b) => b.count - a.count || b.kobo - a.kobo),
+      topCustomers: [...spend.values()].sort((a, b) => b.kobo - a.kobo).slice(0, 5),
     };
   }, [purchases, range]);
 }
 
 export interface VisitFigures {
   total: number;
-  byDay: { date: string; count: number }[];
   byHour: { hour: number; count: number }[];
-  daysWithData: number;
 }
 
 export function visitFigures(perDay: { date: string; items: CheckIn[] }[]): VisitFigures {
   const hours = new Map<number, number>();
   let total = 0;
-  let daysWithData = 0;
-  const byDay = perDay.map(({ date, items }) => {
+  for (const { items } of perDay) {
     total += items.length;
-    if (items.length) daysWithData += 1;
     for (const c of items) {
       const h = wat(c.checkedInAt).getHours();
       hours.set(h, (hours.get(h) ?? 0) + 1);
     }
-    return { date, count: items.length };
-  });
+  }
   const keys = [...hours.keys()];
   const byHour = keys.length
     ? Array.from({ length: Math.max(...keys) - Math.min(...keys) + 1 }, (_, i) => {
@@ -185,11 +176,30 @@ export function visitFigures(perDay: { date: string; items: CheckIn[] }[]): Visi
         return { hour, count: hours.get(hour) ?? 0 };
       })
     : [];
-  return { total, byDay, byHour, daysWithData };
+  return { total, byHour };
 }
 
-export function owedFigures(sessions: Session[] | undefined) {
-  if (!sessions) return null;
-  const multi = sessions.filter((s) => s.progress.kind !== 'HOURLY' && s.effectiveStatus === 'ACTIVE');
-  return { days: multi.reduce((n, s) => n + (s.progress.daysRemaining ?? 0), 0), passes: multi.length };
+/** People on the floor right now, and how many check-ins today. */
+export function occupancyFigures(today: CheckIn[], now: number) {
+  const here = new Set<string>();
+  for (const c of today) {
+    if (c.sessionStatus === 'ACTIVE' && new Date(c.accessEndsAt).getTime() > now) here.add(c.usageSessionId);
+  }
+  return { here: here.size, checkIns: today.length };
+}
+
+/**
+ * Average stay on hourly passes that have ended: check-in to check-out, or to time up when staff
+ * didn't check them out. Multi-day passes aren't counted; nobody records when those customers leave.
+ */
+export function stayFigures(sessions: Session[]) {
+  const minutes: number[] = [];
+  for (const s of sessions) {
+    if (s.plan.durationUnit !== 'HOURS') continue;
+    const end = s.terminatedAt ?? (s.effectiveStatus === 'EXPIRED' ? s.expiresAt : null);
+    if (!end) continue;
+    const m = (new Date(end).getTime() - new Date(s.startedAt).getTime()) / 60_000;
+    if (m > 0) minutes.push(m);
+  }
+  return { samples: minutes.length, avgMinutes: minutes.length ? Math.round(minutes.reduce((a, b) => a + b, 0) / minutes.length) : null };
 }
