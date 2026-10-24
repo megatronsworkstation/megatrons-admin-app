@@ -5,6 +5,7 @@ import { CalendarCheck, Check, Clock4 } from 'lucide-react';
 import { useState } from 'react';
 import { Input, Label, NumberField, Radio, RadioGroup } from 'react-aria-components';
 import { Logo } from '@/components/brand/logo';
+import { actionsClass } from '@/components/ui/actions';
 import { Button } from '@/components/ui/button';
 import { inputClass, NairaField, TextField } from '@/components/ui/field';
 import { SectionLabel } from '@/components/ui/misc';
@@ -175,7 +176,7 @@ export function PlanDialog({ mode, types, plans, onClose }: { mode: PlanDialogMo
       description={editing ? 'Changes apply to new sales only. Passes already bought keep their price and length.' : 'It goes on sale as soon as you save.'}
       width={560}
       footer={
-        <div className="flex justify-end gap-2">
+        <div className={actionsClass}>
           <Button variant="ghost" onPress={onClose}>
             Cancel
           </Button>

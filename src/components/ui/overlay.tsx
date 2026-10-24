@@ -63,7 +63,8 @@ export function ResponsiveDialog({ title, description, children, footer, width =
                 'w-full rounded-t-3xl border-t data-entering:animate-sheet-up data-exiting:animate-sheet-down',
                 shell === 'phone' ? 'h-[calc(100dvh-env(safe-area-inset-top)-12px)]' : 'max-h-[88dvh]',
               )
-            : 'max-w-full rounded-[20px] border data-entering:animate-pop-in data-exiting:animate-pop-out',
+            : // Tall dialogs keep their footer on screen too; only the body scrolls.
+              'max-h-[calc(100dvh-8vh-24px)] max-w-full rounded-[20px] border data-entering:animate-pop-in data-exiting:animate-pop-out',
           className,
         )}
       >
@@ -77,7 +78,9 @@ export function ResponsiveDialog({ title, description, children, footer, width =
               ) : (
                 <Header title={title} description={description} close={close} />
               )}
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
+              {/* A flex column, so content with its own scroll area and action bar (payment review,
+                  customer panel) gets a fixed height and keeps its buttons in view. */}
+              <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">{children}</div>
               {footer ? (
                 <div className="border-t border-line px-6 py-3.5 pb-[max(14px,env(safe-area-inset-bottom))]">{footer}</div>
               ) : null}

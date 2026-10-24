@@ -27,6 +27,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { QRCodeSVG } from 'qrcode.react';
 import { useMemo, useState } from 'react';
+import { actionsClass } from '@/components/ui/actions';
 import { Avatar } from '@/components/ui/avatar';
 import { Button, IconButton } from '@/components/ui/button';
 import { ConfirmCheckbox } from '@/components/ui/checkbox';
@@ -51,6 +52,7 @@ import {
 } from '@/lib/queries';
 import { useAdminEvents } from '@/lib/realtime';
 import { useSellParam } from '@/lib/ui-state';
+import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 
 const CUSTOMER_APP_URL = process.env.NEXT_PUBLIC_CUSTOMER_APP_URL;
@@ -62,7 +64,7 @@ function whatsapp(phone: string | null | undefined, text: string) {
 }
 
 function Footer({ children }: { children: React.ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-3 pb-[max(12px,env(safe-area-inset-bottom))]">{children}</div>;
+  return <div className={cn(actionsClass, 'border-t border-line px-5 py-3 pb-[max(12px,env(safe-area-inset-bottom))]')}>{children}</div>;
 }
 
 function MessageButton({ customer, text }: { customer: Customer; text: string }) {
@@ -102,7 +104,7 @@ function EndSessionDialog({ session, customer, isOpen, onOpenChange }: { session
       description={multiDay ? `${session.progress.daysRemaining ?? 0} unused days will be lost. This can't be undone.` : "Their remaining time is lost. This can't be undone."}
       width={520}
       footer={
-        <div className="flex justify-end gap-2">
+        <div className={actionsClass}>
           <Button onPress={() => onOpenChange(false)}>Keep it running</Button>
           <Button
             variant="danger-solid"
@@ -147,7 +149,7 @@ function ReactivateButton({ customer }: { customer: Customer }) {
         description="They can sign in, buy and check in again."
         width={520}
         footer={
-          <div className="flex justify-end gap-2">
+          <div className={actionsClass}>
             <Button onPress={() => setOpen(false)}>Cancel</Button>
             <Button
               variant="primary"
@@ -261,7 +263,8 @@ function ReadyToStart({ customer, purchases }: { customer: Customer; purchases: 
   );
 }
 
-function StateBody({ model, customer }: { model: PanelModel; customer: Customer }) {
+/** The customer's current state and what staff can do next. `children` (their activity) scrolls with it; the buttons stay below. */
+function StateBody({ model, customer, children }: { model: PanelModel; customer: Customer; children?: React.ReactNode }) {
   const { state } = model;
   const name = firstName(customer.name);
   const [, setSell] = useSellParam();
@@ -476,6 +479,7 @@ function StateBody({ model, customer }: { model: PanelModel; customer: Customer 
 
   return (
     <>
+      <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="space-y-4 p-5">
         {body}
         {model.queued.length ? (
@@ -498,6 +502,8 @@ function StateBody({ model, customer }: { model: PanelModel; customer: Customer 
             {model.pendingOrders[0].purchases.map((p) => p.plan.title).join(', ')}. Review it in Payments.
           </Notice>
         ) : null}
+      </div>
+      {children}
       </div>
       {footer ? <Footer>{footer}</Footer> : null}
       {ending ? <EndSessionDialog session={ending} customer={customer} isOpen onOpenChange={(o) => !o && setEnding(null)} /> : null}
@@ -619,14 +625,11 @@ export function CustomerPanel({ customerId, onClose }: { customerId: string; onC
           <Notice tone="info" icon={RefreshCw} title={notice} action={<IconButton icon={X} label="Dismiss" size="sm" onPress={() => setNotice(null)} />} />
         </div>
       ) : null}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div className="flex min-h-0 flex-1 flex-col">
         {model && c ? (
-          <>
-            <div className="flex min-h-0 flex-col">
-              <StateBody model={model} customer={c} />
-            </div>
+          <StateBody model={model} customer={c}>
             <Activity purchases={purchases.data?.items ?? []} sessions={[...(active.data?.items ?? []), ...(recent.data?.items ?? [])]} />
-          </>
+          </StateBody>
         ) : (
           <div className="space-y-3 p-5">
             <Skeleton className="h-24 w-full" />

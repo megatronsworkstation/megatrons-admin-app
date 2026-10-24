@@ -5,6 +5,7 @@ import { Banknote, Check, Copy, CreditCard, DoorClosed, Landmark, LogIn, Triangl
 import { useMemo, useRef, useState } from 'react';
 import { Radio, RadioGroup } from 'react-aria-components';
 import { toast } from 'sonner';
+import { actionsClass } from '@/components/ui/actions';
 import { Avatar } from '@/components/ui/avatar';
 import { Button, IconButton } from '@/components/ui/button';
 import { ConfirmCheckbox } from '@/components/ui/checkbox';
@@ -308,12 +309,12 @@ function useSellForm({ onClose }: { onClose: () => void }) {
       </div>
     ),
     footer: (
-      <div className="flex flex-col gap-3 md:flex-row md:items-center">
-        <div className="min-w-0 md:flex-1">
+      <div className="flex items-center gap-3 compact:flex-col compact:items-stretch">
+        <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{plan && customerName ? `${plan.title} for ${customerName}` : 'Pick a customer and a pass'}</p>
           <p className="text-xs text-fg-3">{method === 'CASH' ? 'Cash' : method === 'POS' ? 'POS card' : 'Bank transfer'}{plan ? ` · ${naira(due)}` : ''}</p>
         </div>
-        <div className="flex gap-2 max-md:[&>*]:flex-1">
+        <div className={actionsClass}>
           <Button onPress={onClose}>Cancel</Button>
           <Button isDisabled={!ready || saving} onPress={() => sell(false)}>
             {picked ? 'Sell only' : 'Register only'}

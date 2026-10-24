@@ -6,6 +6,7 @@ import { Button as AriaButton, Input, SearchField, ToggleButton, ToggleButtonGro
 import { toast } from 'sonner';
 import { ENDING_SOON_MS, type FloorEntry } from '@/components/desk/floor';
 import { useFloor } from '@/components/desk/use-floor';
+import { actionsClass } from '@/components/ui/actions';
 import { Button, IconButton } from '@/components/ui/button';
 import { Chip, Count } from '@/components/ui/chip';
 import { inputClass } from '@/components/ui/field';
@@ -383,7 +384,7 @@ export default function DeskPage() {
         title={checkingOut ? `Check out ${firstName(checkingOut.customer.name)}?` : 'Check out'}
         width={460}
         footer={
-          <div className="flex justify-end gap-2">
+          <div className={actionsClass}>
             <Button onPress={() => setCheckingOut(null)}>Cancel</Button>
             <Button variant="danger-solid" icon={LogOut} isPending={actions.endSession.isPending} onPress={checkOut}>
               Check Out
@@ -404,7 +405,7 @@ export default function DeskPage() {
         title={shortened ? `Only ${span((shortened.access.grantedMinutes ?? 0) * 60_000)} before closing` : 'Shorter time'}
         width={480}
         footer={
-          <div className="flex justify-end gap-2">
+          <div className={actionsClass}>
             <Button onPress={() => setShortened(null)}>Not now</Button>
             <Button variant="primary" icon={Check} isPending={busy === shortened?.row.key} onPress={checkInShortened}>
               Customer agrees, check in

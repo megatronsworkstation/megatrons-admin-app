@@ -3,6 +3,7 @@
 import { CircleX, Mail } from 'lucide-react';
 import { useState } from 'react';
 import { Radio, RadioGroup } from 'react-aria-components';
+import { actionsClass } from '@/components/ui/actions';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/field';
 import { ResponsiveDialog } from '@/components/ui/overlay';
@@ -35,16 +36,15 @@ export function RejectDialog({ order, isOpen, onOpenChange, onConfirm }: { order
       description={`Order ${order.reference} · ${naira(order.totalKobo)}${passes > 1 ? ` · all ${passes} passes are rejected` : ''}`}
       width={600}
       footer={
-        <div className="flex items-center gap-2.5">
-          <p className="hidden flex-1 text-xs text-fg-3 sm:block">You&apos;ll have 5 seconds to undo.</p>
-          <Button onPress={() => onOpenChange(false)} className="max-sm:flex-1">
+        <div className={actionsClass}>
+          <p className="hidden flex-1 text-xs text-fg-3 sm:block compact:order-last">You&apos;ll have 5 seconds to undo.</p>
+          <Button onPress={() => onOpenChange(false)}>
             Cancel
           </Button>
           <Button
             variant="danger-solid"
             icon={CircleX}
             isDisabled={!text}
-            className="max-sm:flex-1"
             onPress={() => {
               onConfirm(text);
               onOpenChange(false);

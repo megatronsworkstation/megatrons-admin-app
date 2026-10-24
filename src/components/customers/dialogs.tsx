@@ -3,6 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { UserPlus, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
+import { actionsClass } from '@/components/ui/actions';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/field';
 import { Notice } from '@/components/ui/misc';
@@ -56,7 +57,7 @@ export function ReasonDialog({
       description={description}
       width={520}
       footer={
-        <div className="flex justify-end gap-2 max-sm:[&>*]:flex-1">
+        <div className={actionsClass}>
           <Button onPress={() => onOpenChange(false)}>Cancel</Button>
           <Button
             variant={danger ? 'danger-solid' : 'primary'}
@@ -109,7 +110,7 @@ export function AddCustomerDialog({ isOpen, onOpenChange, onCreated }: { isOpen:
       description="They get an email invitation to sign in to the Megatron app."
       width={560}
       footer={
-        <div className="flex justify-end gap-2 max-sm:[&>*]:flex-1">
+        <div className={actionsClass}>
           <Button onPress={() => onOpenChange(false)}>Cancel</Button>
           <Button
             variant="primary"
@@ -173,7 +174,7 @@ export function EditCustomerDialog({ customer, isOpen, onOpenChange }: { custome
       title={`Edit ${firstName(customer.name)}'s details`}
       width={560}
       footer={
-        <div className="flex justify-end gap-2 max-sm:[&>*]:flex-1">
+        <div className={actionsClass}>
           <Button onPress={() => onOpenChange(false)}>Cancel</Button>
           <Button
             variant="primary"

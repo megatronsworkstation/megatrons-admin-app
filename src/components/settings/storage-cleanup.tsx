@@ -3,6 +3,7 @@
 import { format } from 'date-fns';
 import { HardDrive, Info, Trash2, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
+import { actionsClass } from '@/components/ui/actions';
 import { Button } from '@/components/ui/button';
 import { Notice, Skeleton } from '@/components/ui/misc';
 import { ResponsiveDialog } from '@/components/ui/overlay';
@@ -91,7 +92,7 @@ export function StorageCleanup() {
         title={p ? `Delete ${p.receipts.toLocaleString()} receipt file${p.receipts === 1 ? '' : 's'}?` : 'Clean storage'}
         width={500}
         footer={
-          <div className="flex justify-end gap-2">
+          <div className={actionsClass}>
             <Button onPress={() => setAttempt(null)}>Cancel</Button>
             <Button variant="danger-solid" icon={Trash2} isPending={clean.isPending} onPress={run}>
               Delete {fileSize(p?.bytes ?? 0)}

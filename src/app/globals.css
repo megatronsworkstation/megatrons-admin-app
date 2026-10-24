@@ -4,6 +4,12 @@
 @custom-variant touch (@media (pointer: coarse));
 @custom-variant fine (@media (pointer: fine));
 @custom-variant standalone (@media (display-mode: standalone));
+/* Phone or tablet, as useShell() decides: under 1024px wide, or any touch screen. */
+@custom-variant compact {
+  @media (max-width: 1023px), (pointer: coarse) {
+    @slot;
+  }
+}
 
 /* Brand (default) — Megatron's Workstation greens and lime, from megatronsworkstation.com */
 :root,

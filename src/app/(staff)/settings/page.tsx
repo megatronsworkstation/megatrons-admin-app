@@ -21,6 +21,7 @@ import {
   type SectionId,
 } from '@/components/settings/draft';
 import { Appearance, BankAccount, DayCounting, LatePolicy, Overrides, SupportContacts, TodayCard, WeeklyHours } from '@/components/settings/sections';
+import { actionsClass } from '@/components/ui/actions';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Notice, Skeleton } from '@/components/ui/misc';
@@ -267,7 +268,7 @@ export default function SettingsPage() {
         description="They take effect straight away for staff and customers."
         width={520}
         footer={
-          <div className="flex justify-end gap-2">
+          <div className={actionsClass}>
             <Button variant="ghost" onPress={() => setConfirming(false)} isDisabled={save.isPending}>
               Cancel
             </Button>

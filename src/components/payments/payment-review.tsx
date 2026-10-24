@@ -3,6 +3,7 @@
 import { CircleCheck, CircleX, Clock4, Copy, Info, LogIn, RefreshCw, TriangleAlert, UserX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { actionsClass } from '@/components/ui/actions';
 import { Button, IconButton } from '@/components/ui/button';
 import { ConfirmCheckbox } from '@/components/ui/checkbox';
 import { TextField } from '@/components/ui/field';
@@ -256,7 +257,7 @@ export function PaymentReview({ order, context, onDone, onCheckLater }: { order:
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+      <div className={cn(actionsClass, 'border-t border-line px-5 py-3 pb-[max(12px,env(safe-area-inset-bottom))]')}>
         <Button variant="danger" icon={CircleX} onPress={() => setRejectOpen(true)} isDisabled={busy}>
           Reject…
         </Button>
@@ -288,7 +289,7 @@ export function PaymentReview({ order, context, onDone, onCheckLater }: { order:
             </Button>
           </>
         )}
-        {checkInBlockedReason && context === 'desk' && txnReady ? <p className="w-full text-right text-xs text-fg-3">{checkInBlockedReason}</p> : null}
+        {checkInBlockedReason && context === 'desk' && txnReady ? <p className="w-full text-right text-xs text-fg-3 compact:order-last compact:text-center">{checkInBlockedReason}</p> : null}
       </div>
       <RejectDialog order={order} isOpen={rejectOpen} onOpenChange={setRejectOpen} onConfirm={reject} />
     </div>

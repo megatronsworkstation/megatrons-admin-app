@@ -6,6 +6,7 @@ import { CalendarCheck, DoorClosed, DoorOpen, Landmark, Lock, Palette, Plus, Rot
 import { useState } from 'react';
 import { Switch } from 'react-aria-components';
 import { ThemePicker } from '@/components/shell/me-menu';
+import { actionsClass } from '@/components/ui/actions';
 import { Button, IconButton } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { TextField } from '@/components/ui/field';
@@ -96,7 +97,7 @@ export function TodayCard({ config, onClose, onReopen, pending }: { config: Sche
         title="Close for the rest of today?"
         width={500}
         footer={
-          <div className="flex justify-end gap-2">
+          <div className={actionsClass}>
             <Button onPress={() => setConfirm(false)}>Stay open</Button>
             <Button
               variant="danger-solid"
@@ -210,7 +211,7 @@ function AddOverrideForm({ today, existing, onAdd, onCancel }: { today: string; 
         </div>
       ) : null}
       <TextField label="Reason / note (optional)" value={note} onChange={setNote} placeholder="e.g. Easter holiday, facility maintenance" />
-      <div className="flex justify-end gap-2 border-t border-line pt-3">
+      <div className={cn(actionsClass, 'border-t border-line pt-3')}>
         <Button variant="ghost" onPress={onCancel}>
           Cancel
         </Button>

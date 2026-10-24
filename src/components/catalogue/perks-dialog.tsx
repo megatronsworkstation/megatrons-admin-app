@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Check, Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
+import { actionsClass } from '@/components/ui/actions';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/field';
 import { ResponsiveDialog } from '@/components/ui/overlay';
@@ -35,7 +36,7 @@ export function PerksDialog({ tier, isOpen, onOpenChange }: { tier: PlanTypeReco
       description="Shown on every plan in this tier, in the app and at the desk."
       width={540}
       footer={
-        <div className="flex justify-end gap-2">
+        <div className={actionsClass}>
           <Button onPress={() => onOpenChange(false)}>Cancel</Button>
           <Button
             variant="primary"
