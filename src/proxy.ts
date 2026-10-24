@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { ADMIN_AUTH_CONFIG } from '@/config/admin-auth.config';
 
-const PUBLIC_PREFIXES = ['/login', '/api', '/auth', '/manifest.webmanifest', '/pwa-icon', '/icon', '/apple-icon', '/sw.js', '/serwist'];
+const PUBLIC_PREFIXES = ['/login', '/api', '/auth', '/manifest.webmanifest', '/pwa-icon', '/icon', '/apple-icon', '/favicon.ico', '/opengraph-image', '/twitter-image', '/sw.js', '/serwist'];
 
 /** Development only: the mock API (NEXT_PUBLIC_API_MOCKS=1) needs no sign-in. */
 const MOCKS = process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_API_MOCKS === '1';
