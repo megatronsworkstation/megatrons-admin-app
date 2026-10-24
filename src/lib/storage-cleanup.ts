@@ -1,33 +1,17 @@
 /**
  * Receipt storage cleanup: deletes the receipt files of passes that ended more than 3 months ago.
- * Endpoints come with megatrons-api#17; they aren't in openapi.json until it lands, hence plain fetch.
+ * Endpoints come with megatrons-api#17. Plain fetch so the Settings card can send its own Idempotency-Key.
  * The order, payment and review records stay; only the files go.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ApiFailure } from '@/lib/api/client';
+import type { ApiFailure, Schemas } from '@/lib/api/client';
 
 /** The API refuses anything shorter. */
 export const MIN_DAYS = 90;
 const PATH = '/v1/admin/storage/receipts/cleanup';
 
-export interface CleanupPreview {
-  olderThanDays: number;
-  cutoff: string;
-  receipts: number;
-  bytes: number;
-  orders: number;
-  oldestEndedAt: string | null;
-  purgedSoFar: number;
-  purgedBytesSoFar: number;
-}
-
-export interface CleanupResult {
-  olderThanDays: number;
-  cutoff: string;
-  deleted: number;
-  bytes: number;
-  failed: number;
-}
+export type CleanupPreview = Schemas['ReceiptCleanupPreview'];
+export type CleanupResult = Schemas['ReceiptCleanupResult'];
 
 async function call<T>(init?: RequestInit, query = ''): Promise<T> {
   const res = await fetch(`/api${PATH}${query}`, { credentials: 'include', ...init });
@@ -57,21 +41,8 @@ export function useCleanStorage() {
   });
 }
 
-/** When a receipt's file was deleted by a cleanup, if it was. Typed loosely until openapi.json has purgedAt. */
-export function purgedAt(receipt: object | null | undefined): string | null {
-  return (receipt as { purgedAt?: string | null } | null | undefined)?.purgedAt ?? null;
-}
-
-export interface StorageUsage {
-  driver: 's3' | 'supabase';
-  receiptsBytes: number;
-  receiptsCount: number;
-  /** Whole project file storage, when the API can know it (Supabase); otherwise null. */
-  totalBytes: number | null;
-  /** The plan's storage limit (Supabase Free: 1 GB), or null when there isn't one. */
-  limitBytes: number | null;
-  updatedAt: string;
-}
+/** totalBytes and limitBytes are null when the store can't tell (S3); Supabase Free's limit is 1 GB. */
+export type StorageUsage = Schemas['StorageUsage'];
 
 export function useStorageUsage() {
   return useQuery({

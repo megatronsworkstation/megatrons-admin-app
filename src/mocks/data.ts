@@ -144,19 +144,19 @@ export function buildDb(scenario: Scenario) {
 
   db.plans = (
     [
-      ['4-Hour Pass', 'BASIC', 250000, 4, 'HOURS'],
-      ['Day Pass', 'BASIC', 450000, 1, 'DAYS'],
-      ['10-Day Pass', 'BASIC', 3500000, 10, 'DAYS'],
-      ['20-Day Pass', 'BASIC', 5000000, 20, 'DAYS'],
-      ['VIP 10-Day', 'VIP', 6000000, 10, 'DAYS'],
-      ['Meeting Room', 'CONFERENCE', 1500000, 2, 'HOURS'],
-      ['Locker', 'ADDON', 200000, 1, 'DAYS'],
-      ['Weekend Pass', 'BASIC', 600000, 2, 'DAYS'],
+      ['4-Hour Pass', 'BASIC', 250000, 4, 'HOURS', 'clock'],
+      ['Day Pass', 'BASIC', 450000, 1, 'DAYS', 'sun'],
+      ['10-Day Pass', 'BASIC', 3500000, 10, 'DAYS', 'calendar-days'],
+      ['20-Day Pass', 'BASIC', 5000000, 20, 'DAYS', 'calendar-range'],
+      ['VIP 10-Day', 'VIP', 6000000, 10, 'DAYS', 'crown'],
+      ['Meeting Room', 'CONFERENCE', 1500000, 2, 'HOURS', 'presentation'],
+      ['Locker', 'ADDON', 200000, 1, 'DAYS', 'lock'],
+      ['Weekend Pass', 'BASIC', 600000, 2, 'DAYS', 'calendar-check'],
     ] as const
-  ).map(([title, type, priceKobo, durationValue, durationUnit]) => ({
+  ).map(([title, type, priceKobo, durationValue, durationUnit, icon]) => ({
     id: newId(),
     title,
-    icon: 'desk',
+    icon,
     color: '#AAFF7E',
     type,
     priceKobo,
@@ -222,6 +222,7 @@ export function buildDb(scenario: Scenario) {
           sizeBytes: 180_000 + v * 9_000,
           uploadedAt: iso(submittedAt - (count - v) * 4 * MIN),
           checksum: `sha256-${reference}-${v}`,
+          purgedAt: null,
           duplicateOf: [],
         });
       }

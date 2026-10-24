@@ -18,6 +18,7 @@ import { $api } from '@/lib/api/client';
 import { haptic } from '@/lib/device';
 import { naira } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { PlanIcon } from '@/components/catalogue/plan-icon';
 
 const TABS = ['plans', 'types'] as const;
 
@@ -53,10 +54,11 @@ function DurationCell({ plan }: { plan: Plan }) {
   );
 }
 
-function PlanIcon({ plan }: { plan: Plan }) {
+/** The plan's own icon in a tile (each plan on sale has a different one). */
+function PlanIconTile({ plan }: { plan: Plan }) {
   return (
     <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-3', plan.status !== 'ACTIVE' && 'opacity-60')}>
-      <Package className="size-4 text-accent-fg" aria-hidden />
+      <PlanIcon plan={plan} className="text-accent-fg" />
     </span>
   );
 }
@@ -88,7 +90,7 @@ function PlansTable({ plans, onEdit, onDuplicate, onToggle, busyId }: { plans: P
             <tr key={plan.id} className="transition-colors hover:bg-surface-2/60">
               <td className="px-4 py-3">
                 <div className="flex items-center gap-3">
-                  <PlanIcon plan={plan} />
+                  <PlanIconTile plan={plan} />
                   <span className={cn('font-semibold', plan.status !== 'ACTIVE' && 'text-fg-2')}>{plan.title}</span>
                 </div>
               </td>
@@ -125,7 +127,7 @@ function PlansList({ plans, onEdit, onDuplicate, onToggle, busyId }: { plans: Pl
     <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface md:hidden">
       {plans.map((plan) => (
         <li key={plan.id} className="flex min-h-[68px] items-center gap-3 py-2.5 pl-3.5 pr-2">
-          <PlanIcon plan={plan} />
+          <PlanIconTile plan={plan} />
           <div className="min-w-0 flex-1">
             <p className={cn('truncate text-[15px] font-semibold', plan.status !== 'ACTIVE' && 'text-fg-2')}>{plan.title}</p>
             <p className="truncate text-[13px] text-fg-3">
@@ -358,7 +360,7 @@ export default function CataloguePage() {
       </Tabs>
 
       {dialog ? (
-        <PlanDialog key={dialog.kind === 'create' ? 'create' : `${dialog.kind}:${dialog.plan.id}`} mode={dialog} types={types} onClose={() => setDialog(null)} />
+        <PlanDialog key={dialog.kind === 'create' ? 'create' : `${dialog.kind}:${dialog.plan.id}`} mode={dialog} types={types} plans={plans} onClose={() => setDialog(null)} />
       ) : null}
       {perksFor ? <PerksDialog key={perksFor.id} tier={perksFor} isOpen onOpenChange={(o) => !o && setPerksFor(null)} /> : null}
     </div>

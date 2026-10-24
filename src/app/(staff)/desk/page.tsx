@@ -19,6 +19,7 @@ import { useActiveSessions, usePendingCheckIns, type PendingPurchase, type Sessi
 import { useCustomerParam, useSellParam } from '@/lib/ui-state';
 import { useNow } from '@/lib/use-now';
 import { cn } from '@/lib/utils';
+import { PlanIcon } from '@/components/catalogue/plan-icon';
 
 type Customer = Schemas['UserRef'];
 type Access = Schemas['ProposedAccess'];
@@ -321,10 +322,16 @@ export default function DeskPage() {
                         <span className="block text-[15px] font-semibold">{name(row.customer)}</span>
                       </AriaButton>
                       <span className="block text-[13px] text-fg-3">{row.customer.phone ?? 'No phone provided'}</span>
-                      <span className="mt-1 block text-[13px] text-fg-2 md:hidden">{row.plan.title}</span>
+                      <span className="mt-1 flex items-center gap-1.5 text-[13px] text-fg-2 md:hidden">
+                        <PlanIcon plan={row.plan} className="size-3.5" />
+                        {row.plan.title}
+                      </span>
                     </td>
                     <td className="hidden px-5 py-3.5 md:table-cell">
-                      <span className="font-medium">{row.plan.title}</span>
+                      <span className="flex items-center gap-1.5 font-medium">
+                        <PlanIcon plan={row.plan} className="text-fg-3" />
+                        {row.plan.title}
+                      </span>
                       <span className="block text-xs text-fg-3">{hourly ? 'Hourly' : 'Counts visit days'}</span>
                     </td>
                     <td className="px-2 py-3.5 md:px-5">

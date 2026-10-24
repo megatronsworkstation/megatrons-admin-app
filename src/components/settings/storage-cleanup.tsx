@@ -30,7 +30,8 @@ export function StorageCleanup() {
       const r = await clean.mutateAsync({ olderThanDays: MIN_DAYS, reason: 'Storage cleanup from Settings', idempotencyKey: attempt });
       notifyDone(
         `Deleted ${r.deleted.toLocaleString()} receipt${r.deleted === 1 ? '' : 's'}`,
-        `${fileSize(r.bytes)} freed${r.failed ? ` · ${r.failed} couldn't be deleted, try again later` : ''}`,
+        // The API deletes in batches; `remaining` says how many old receipts are still left for another run.
+        `${fileSize(r.bytes)} freed${r.remaining ? ` · ${r.remaining.toLocaleString()} more left, run it again` : ''}${r.failed ? ` · ${r.failed} couldn't be deleted, try again later` : ''}`,
       );
       setAttempt(null);
     } catch (e) {

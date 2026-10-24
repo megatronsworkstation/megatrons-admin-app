@@ -81,6 +81,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/oauth/{provider}/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bind sign-in to this browser, then redirect to Google
+         * @description The `url` from getOAuthURL points here. Opened as a top-level navigation on API_URL, it sets a short-lived cookie on the same origin as the callback and redirects to Google. Each state binds once.
+         */
+        get: operations["authorizeOAuth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/oauth/{provider}/callback": {
         parameters: {
             query?: never;
@@ -154,6 +174,30 @@ export interface paths {
          * @description Setting `name` and `phone` completes the profile for new customers.
          */
         patch: operations["updateMe"];
+        trace?: never;
+    };
+    "/v1/me/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live customer updates (Server-Sent Events)
+         * @description Open with `new EventSource("/api/v1/me/events", { withCredentials: true })`.
+         *
+         *     Delivers events such as `PURCHASE_VERIFIED`, `PURCHASE_REJECTED`, `PURCHASE_SUBMITTED`, `CHECK_IN_RECORDED`, `SESSION_STARTED`, `SESSION_TERMINATED`, `SESSION_EXPIRED`.
+         *
+         *     Supports instant push (<50ms) plus automatic reconnection with Last-Event-ID replay.
+         */
+        get: operations["streamCustomerEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/plans": {
@@ -230,6 +274,8 @@ export interface paths {
          * @description Uploads a receipt image directly to the API.
          *
          *     The first receipt moves the order to PENDING_VERIFICATION. Later receipts add versions across the order.
+         *
+         *     A REJECTED order takes a new receipt too: the whole order goes back to PENDING_VERIFICATION and the rejection reason is cleared, while the rejection stays on the earlier receipt version (admin `receipts[].review`). VERIFIED and CANCELLED orders are locked.
          */
         post: operations["uploadPlanPurchaseReceipt"];
         delete?: never;
@@ -343,7 +389,7 @@ export interface paths {
         put?: never;
         /**
          * Create a customer account
-         * @description Always creates a USER. Admin roles are provisioned via the restricted seed process (§2.2). The customer claims the account by verifying the email.
+         * @description Always creates a USER; make an existing account staff with changeUserRole. The customer claims the account by verifying the email.
          *
          *     **Admin only.**
          */
@@ -414,6 +460,30 @@ export interface paths {
          * @description **Admin only.**
          */
         post: operations["reactivateUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/{id}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make an existing account staff, or remove staff access
+         * @description The change applies on the next request: staff routes check the role every time. The reason is kept in the audit log.
+         *
+         *     You cannot change your own role, and the BOOTSTRAP_ADMIN_EMAIL account always stays staff.
+         *
+         *     **Admin only.**
+         */
+        post: operations["changeUserRole"];
         delete?: never;
         options?: never;
         head?: never;
@@ -820,8 +890,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Expired and terminated sessions
-         * @description **Admin only.**
+         * Past and current sessions
+         * @description Every session, including active ones. Narrow with `status` (ACTIVE, EXPIRED or TERMINATED).
+         *
+         *     **Admin only.**
          */
         get: operations["listPastSessions"];
         put?: never;
@@ -896,6 +968,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a walk-in sale (cash, transfer or POS)
+         * @description Creates a verified purchase for the customer and records how it was paid and which staff member sold it.
+         *
+         *     With `checkIn: true` the pass starts and today’s visit is recorded in the same transaction; if check-in is refused (closed, active pass, shortened time not acknowledged) nothing is sold.
+         *
+         *     A transfer or POS reference can pay for one order only.
+         *
+         *     **Admin only.**
+         */
+        post: operations["createDeskSale"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/storage/receipts/cleanup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview deleting old receipt files
+         * @description Receipt files of orders whose passes all ended (expired, terminated, or past their deadline) more than `olderThanDays` ago, measured from the real end: terminatedAt, else expiresAt, else the last visit’s closing time.
+         *
+         *     Never included: pending orders, verified orders not started yet, running passes, rejected and cancelled orders, and anything newer than the cutoff. `olderThanDays` is at least 90.
+         *
+         *     Receipt rows and their details are kept; `purgedAt` is set and download links answer NOT_FOUND.
+         *
+         *     **Admin only.**
+         */
+        get: operations["previewReceiptCleanup"];
+        put?: never;
+        /**
+         * Delete old receipt files
+         * @description Receipt files of orders whose passes all ended (expired, terminated, or past their deadline) more than `olderThanDays` ago, measured from the real end: terminatedAt, else expiresAt, else the last visit’s closing time.
+         *
+         *     Never included: pending orders, verified orders not started yet, running passes, rejected and cancelled orders, and anything newer than the cutoff. `olderThanDays` is at least 90.
+         *
+         *     Receipt rows and their details are kept; `purgedAt` is set and download links answer NOT_FOUND.
+         *
+         *     Deletes in batches and counts storage failures without stopping. Each run is audited with the staff member, cutoff, counts and reason. Safe to repeat; if `remaining` is above 0, run again.
+         *
+         *     **Admin only.**
+         */
+        post: operations["runReceiptCleanup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/storage/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * File storage used by receipts and by the whole project
+         * @description Aggregate queries only; nothing is listed through the storage API. Receipt figures come from receipt rows. `totalBytes` sums `storage.objects` in the Supabase database (all buckets, which is what the plan quota counts).
+         *
+         *     **Admin only.**
+         */
+        get: operations["getStorageUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/config": {
         parameters: {
             query?: never;
@@ -905,9 +1063,7 @@ export interface paths {
         };
         /**
          * Business configuration in force
-         * @description Edit megatron.config.ts and redeploy to change these values.
-         *
-         *     **Admin only.**
+         * @description **Admin only.**
          */
         get: operations["getAdminConfig"];
         put?: never;
@@ -917,7 +1073,9 @@ export interface paths {
         head?: never;
         /**
          * Update dynamic business configuration
-         * @description Updates schedules, date overrides, payment destinations, policies and support contacts.
+         * @description Updates opening hours, date overrides, payment destinations, the late hourly policy and support contacts. Each section sent replaces that section.
+         *
+         *     The merged settings are validated like megatron.config.ts: real dates, open before close, no duplicate dates, unique destination ids and at least one active destination.
          *
          *     **Admin only.**
          */
@@ -935,7 +1093,7 @@ export interface paths {
          * Live admin updates (Server-Sent Events)
          * @description Open with `new EventSource(url, { withCredentials: true })`. Each message has `id`, `event` (one of the types below) and JSON `data` with `type`, `at` and record ids.
          *
-         *     Event types: `PURCHASE_SUBMITTED`, `RECEIPT_REPLACED`, `PURCHASE_VERIFIED`, `PURCHASE_REJECTED`, `VOUCHER_REVOKED`, `SESSION_STARTED`, `CHECK_IN_RECORDED`, `SESSION_TERMINATED`, `SESSION_EXPIRED`, `USER_STATUS_CHANGED`.
+         *     Event types: `PURCHASE_SUBMITTED`, `RECEIPT_REPLACED`, `PURCHASE_VERIFIED`, `PURCHASE_REJECTED`, `VOUCHER_REVOKED`, `SESSION_STARTED`, `CHECK_IN_RECORDED`, `SESSION_TERMINATED`, `SESSION_EXPIRED`, `USER_STATUS_CHANGED`, `USER_ROLE_CHANGED`, `DESK_SALE_RECORDED`, `CONFIG_UPDATED`.
          *
          *     The server closes the stream every ~4.5 minutes (Vercel function limit). The browser reconnects automatically and resumes from `Last-Event-ID`, so no events are lost. `auth-revoked` means sign in again.
          *
@@ -952,36 +1110,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/me/events": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Live customer updates (Server-Sent Events)
-         * @description Open with `new EventSource("/api/v1/me/events", { withCredentials: true })`.
-         *
-         *     Delivers events such as `PURCHASE_VERIFIED`, `PURCHASE_REJECTED`, `PURCHASE_SUBMITTED`, `CHECK_IN_RECORDED`, `SESSION_STARTED`, `SESSION_TERMINATED`, `SESSION_EXPIRED`.
-         *
-         *     Supports instant push (<50ms) plus automatic reconnection with Last-Event-ID replay.
-         */
-        get: operations["streamCustomerEvents"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
         DurationUnit: "HOURS" | "DAYS";
+        CheckoutForm: {
+            /**
+             * Format: binary
+             * @description JPEG, PNG or PDF, at most 4 MiB. The declared type must match the file content.
+             */
+            receipt: string;
+            /**
+             * @description JSON array of `{ planId, quantity }`, 1 to 100 passes in total
+             * @example [{"planId":"0192…","quantity":2}]
+             */
+            items: string;
+            /** @description Reference the customer used on the transfer. Generated when omitted. */
+            paymentReference?: string;
+        };
+        ReceiptForm: {
+            /**
+             * Format: binary
+             * @description JPEG, PNG or PDF, at most 4 MiB. The declared type must match the file content.
+             */
+            receipt: string;
+        };
         /** @enum {string} */
         PurchaseStatus: "AWAITING_RECEIPT" | "PENDING_VERIFICATION" | "VERIFIED" | "REJECTED" | "CANCELLED";
         /** @enum {string} */
@@ -990,6 +1145,106 @@ export interface components {
         UserRole: "USER" | "ADMIN";
         /** @enum {string} */
         PlanStatus: "ACTIVE" | "ARCHIVED";
+        /**
+         * @description Lucide icon name. Each ACTIVE plan has its own.
+         * @enum {string}
+         */
+        PlanIcon: "clock" | "timer" | "hourglass" | "sun" | "sunrise" | "sunset" | "moon" | "calendar" | "calendar-days" | "calendar-range" | "calendar-check" | "calendar-heart" | "crown" | "gem" | "star" | "sparkles" | "rocket" | "briefcase" | "laptop" | "monitor" | "coffee" | "users" | "presentation" | "door-open" | "armchair" | "lock" | "key-round" | "zap" | "leaf" | "building-2" | "mic" | "headphones";
+        DeskSaleBody: {
+            /**
+             * Format: uuid
+             * @description Opaque identifier
+             * @example 0199a3b2-5c1e-7d2a-9f10-3b4c5d6e7f80
+             */
+            userId: string;
+            /**
+             * Format: uuid
+             * @description Opaque identifier
+             * @example 0199a3b2-5c1e-7d2a-9f10-3b4c5d6e7f80
+             */
+            planId: string;
+            paymentMethod: components["schemas"]["DeskPaymentMethod"];
+            /**
+             * @description Cash may exceed the price (the change is recorded); TRANSFER and POS must equal it
+             * @example 500000
+             */
+            amountReceivedKobo: number;
+            /** @description Bank or POS transaction reference. Required for TRANSFER and POS; ignored for CASH. */
+            transactionReference?: string;
+            /**
+             * @description Start the pass and record today's visit in the same step
+             * @default false
+             */
+            checkIn: boolean;
+            /** @description With checkIn on an hourly pass near closing: the grantedMinutes shown to the customer (up to 5 more than the minutes left is accepted) */
+            acknowledgedShortenedMinutes?: number;
+        };
+        /** @enum {string} */
+        DeskPaymentMethod: "CASH" | "TRANSFER" | "POS";
+        UpdateAdminConfigBody: {
+            /**
+             * @description Multi-day passes count only the days the customer comes in. This is the only mode; other values are rejected.
+             * @constant
+             */
+            dayCountingMode?: "ATTENDANCE_DAYS";
+            /** @enum {string} */
+            lateHourlyPolicy?: "BLOCK_LATE_ACTIVATION" | "ALLOW_SHORTENED_WITH_ACK";
+            schedule?: {
+                weekly: {
+                    mon: {
+                        open: string;
+                        close: string;
+                    } | "closed";
+                    tue: {
+                        open: string;
+                        close: string;
+                    } | "closed";
+                    wed: {
+                        open: string;
+                        close: string;
+                    } | "closed";
+                    thu: {
+                        open: string;
+                        close: string;
+                    } | "closed";
+                    fri: {
+                        open: string;
+                        close: string;
+                    } | "closed";
+                    sat: {
+                        open: string;
+                        close: string;
+                    } | "closed";
+                    sun: {
+                        open: string;
+                        close: string;
+                    } | "closed";
+                };
+                /** @description One entry per date: `{ date, closed: true, note? }` for a holiday, or `{ date, open, close, note? }` for one-off hours (`closed: false` is allowed with hours). */
+                overrides?: {
+                    date: string;
+                    closed?: boolean;
+                    open?: string;
+                    close?: string;
+                    note?: string;
+                }[];
+            };
+            paymentDestinations?: {
+                id: string;
+                bankName: string;
+                accountName: string;
+                accountNumber: string;
+                /** @default true */
+                active: boolean;
+            }[];
+            /** @description Replaces all support contacts */
+            support?: {
+                /** Format: email */
+                email?: string;
+                phone?: string;
+                whatsapp?: string;
+            };
+        };
         BusinessInfo: {
             /**
              * Format: date-time
@@ -1018,6 +1273,11 @@ export interface components {
                 phone?: string;
                 whatsapp?: string;
             };
+            paymentDestination?: {
+                bankName: string;
+                accountName: string;
+                accountNumber: string;
+            } | null;
         };
         DayHours: {
             /**
@@ -1091,7 +1351,6 @@ export interface components {
             perks: string;
             accessSummary: string;
         };
-        PlanIcon: string;
         /** @enum {string} */
         DayCountingMode: "CONSECUTIVE_DAYS" | "ATTENDANCE_DAYS";
         PurchaseDetail: {
@@ -1111,12 +1370,15 @@ export interface components {
             /** @constant */
             currency: "NGN";
             paymentInstructions: components["schemas"]["PaymentInstructions"];
+            paymentReference: string;
             latestReceipt: components["schemas"]["ReceiptMeta"] | null;
             submittedAt: string | null;
             reviewedAt: string | null;
             /** @description Customer-facing reason when REJECTED or CANCELLED */
             rejectionReason: string | null;
             usageSessionId: string | null;
+            /** @description Effective status of the pass started from this purchase */
+            sessionStatus?: components["schemas"]["SessionStatus"] | null;
             /**
              * Format: date-time
              * @description ISO 8601 timestamp (UTC)
@@ -1185,7 +1447,11 @@ export interface components {
              * @example 2026-10-02T09:15:00.000Z
              */
             uploadedAt: string;
+            /** @description Set when receipt cleanup deleted the file, some time after the pass ended. The details stay; the download link answers NOT_FOUND. */
+            purgedAt: string | null;
         };
+        /** @enum {string} */
+        SessionStatus: "ACTIVE" | "EXPIRED" | "TERMINATED";
         Purchase: {
             /**
              * Format: uuid
@@ -1203,12 +1469,15 @@ export interface components {
             /** @constant */
             currency: "NGN";
             paymentInstructions: components["schemas"]["PaymentInstructions"];
+            paymentReference: string;
             latestReceipt: components["schemas"]["ReceiptMeta"] | null;
             submittedAt: string | null;
             reviewedAt: string | null;
             /** @description Customer-facing reason when REJECTED or CANCELLED */
             rejectionReason: string | null;
             usageSessionId: string | null;
+            /** @description Effective status of the pass started from this purchase */
+            sessionStatus?: components["schemas"]["SessionStatus"] | null;
             /**
              * Format: date-time
              * @description ISO 8601 timestamp (UTC)
@@ -1272,13 +1541,12 @@ export interface components {
             /** @description Null for attendance-day plans until the final day starts */
             expiresAt: string | null;
             currentAccessEndsAt: string | null;
+            todayClosingAt?: string | null;
             shortenedFromMinutes: number | null;
             terminatedAt: string | null;
             terminationReason: string | null;
             progress: components["schemas"]["SessionProgress"];
         };
-        /** @enum {string} */
-        SessionStatus: "ACTIVE" | "EXPIRED" | "TERMINATED";
         SessionProgress: {
             kind: components["schemas"]["SessionKind"];
             daysUsed: number | null;
@@ -1436,12 +1704,15 @@ export interface components {
             /** @constant */
             currency: "NGN";
             paymentInstructions: components["schemas"]["PaymentInstructions"];
+            paymentReference: string;
             latestReceipt: components["schemas"]["AdminReceiptMeta"] | null;
             submittedAt: string | null;
             reviewedAt: string | null;
             /** @description Customer-facing reason when REJECTED or CANCELLED */
             rejectionReason: string | null;
             usageSessionId: string | null;
+            /** @description Effective status of the pass started from this purchase */
+            sessionStatus?: components["schemas"]["SessionStatus"] | null;
             /**
              * Format: date-time
              * @description ISO 8601 timestamp (UTC)
@@ -1449,9 +1720,8 @@ export interface components {
              */
             createdAt: string;
             customer: components["schemas"]["UserRef"];
-            paymentReference: string;
             hasDuplicateReceipt: boolean;
-            receiptImageUrl?: string | null;
+            deskSale?: components["schemas"]["DeskSale"] | null;
         };
         AdminReceiptMeta: {
             /**
@@ -1471,6 +1741,8 @@ export interface components {
              * @example 2026-10-02T09:15:00.000Z
              */
             uploadedAt: string;
+            /** @description Set when receipt cleanup deleted the file, some time after the pass ended. The details stay; the download link answers NOT_FOUND. */
+            purgedAt: string | null;
             checksum: string;
             /** @description Other purchases with an identical file. Evidence only; the bank check decides (§5.8). */
             duplicateOf: {
@@ -1487,6 +1759,15 @@ export interface components {
                  */
                 receiptId: string;
             }[];
+            review?: components["schemas"]["ReceiptReview"] | null;
+        };
+        /** @description How staff reviewed this receipt version. Kept after the customer sends a new receipt, so earlier rejections stay visible. */
+        ReceiptReview: {
+            /** @enum {string} */
+            outcome: "VERIFIED" | "REJECTED";
+            reason: string | null;
+            reviewedBy: components["schemas"]["UserRef"] | null;
+            reviewedAt: string | null;
         };
         UserRef: {
             /**
@@ -1498,6 +1779,31 @@ export interface components {
             name: string | null;
             email: string;
             phone: string | null;
+        };
+        /** @description Set when staff sold this pass at the desk */
+        DeskSale: {
+            /**
+             * Format: uuid
+             * @description Opaque identifier
+             * @example 0199a3b2-5c1e-7d2a-9f10-3b4c5d6e7f80
+             */
+            id: string;
+            /** @enum {string} */
+            paymentMethod: "CASH" | "TRANSFER" | "POS";
+            /**
+             * @description Amount in kobo (NGN × 100)
+             * @example 500000
+             */
+            amountReceivedKobo: number;
+            changeGivenKobo: number;
+            transactionReference: string | null;
+            soldBy: components["schemas"]["UserRef"];
+            /**
+             * Format: date-time
+             * @description ISO 8601 timestamp (UTC)
+             * @example 2026-10-02T09:15:00.000Z
+             */
+            soldAt: string;
         };
         AdminPurchaseDetail: {
             /**
@@ -1516,12 +1822,15 @@ export interface components {
             /** @constant */
             currency: "NGN";
             paymentInstructions: components["schemas"]["PaymentInstructions"];
+            paymentReference: string;
             latestReceipt: components["schemas"]["AdminReceiptMeta"] | null;
             submittedAt: string | null;
             reviewedAt: string | null;
             /** @description Customer-facing reason when REJECTED or CANCELLED */
             rejectionReason: string | null;
             usageSessionId: string | null;
+            /** @description Effective status of the pass started from this purchase */
+            sessionStatus?: components["schemas"]["SessionStatus"] | null;
             /**
              * Format: date-time
              * @description ISO 8601 timestamp (UTC)
@@ -1529,9 +1838,8 @@ export interface components {
              */
             createdAt: string;
             customer: components["schemas"]["UserRef"];
-            paymentReference: string;
             hasDuplicateReceipt: boolean;
-            receiptImageUrl?: string | null;
+            deskSale?: components["schemas"]["DeskSale"] | null;
             receipts: components["schemas"]["AdminReceiptMeta"][];
             review: components["schemas"]["PurchaseReview"];
         };
@@ -1632,11 +1940,13 @@ export interface components {
             /** @description Null for attendance-day plans until the final day starts */
             expiresAt: string | null;
             currentAccessEndsAt: string | null;
+            todayClosingAt?: string | null;
             shortenedFromMinutes: number | null;
             terminatedAt: string | null;
             terminationReason: string | null;
             progress: components["schemas"]["SessionProgress"];
             customer: components["schemas"]["UserRef"];
+            authorizedBy?: string;
         };
         ProposedAccess: {
             kind: components["schemas"]["SessionKind"];
@@ -1656,7 +1966,7 @@ export interface components {
             expiresAt: string | null;
             requestedMinutes: number | null;
             grantedMinutes: number | null;
-            /** @description Admin must send acknowledgedShortenedMinutes = grantedMinutes */
+            /** @description Admin must send acknowledgedShortenedMinutes: the grantedMinutes shown to the customer. Up to 5 minutes more than the time left at activation is accepted. */
             shortened: boolean;
             daysTotal: number | null;
         };
@@ -1704,11 +2014,13 @@ export interface components {
             /** @description Null for attendance-day plans until the final day starts */
             expiresAt: string | null;
             currentAccessEndsAt: string | null;
+            todayClosingAt?: string | null;
             shortenedFromMinutes: number | null;
             terminatedAt: string | null;
             terminationReason: string | null;
             progress: components["schemas"]["SessionProgress"];
             customer: components["schemas"]["UserRef"];
+            authorizedBy?: string;
             checkIns: components["schemas"]["CheckIn"][];
             purchase: {
                 /**
@@ -1767,7 +2079,63 @@ export interface components {
             sessionStatus: components["schemas"]["SessionStatus"];
             checkedInBy: components["schemas"]["UserRef"];
         };
-        /** @description Read-only view of megatron.config.ts (secrets excluded) */
+        DeskSaleResult: {
+            sale: components["schemas"]["DeskSale"];
+            purchase: components["schemas"]["AdminPurchaseDetail"];
+            /** @description Set when checkIn was true */
+            session: components["schemas"]["AdminSession"] | null;
+            checkIn: components["schemas"]["CheckIn"] | null;
+        };
+        ReceiptCleanupPreview: {
+            olderThanDays: number;
+            /**
+             * Format: date-time
+             * @description ISO 8601 timestamp (UTC)
+             * @example 2026-10-02T09:15:00.000Z
+             */
+            cutoff: string;
+            /** @description Receipt files that a run would delete */
+            receipts: number;
+            bytes: number;
+            orders: number;
+            oldestEndedAt: string | null;
+            /** @description Receipt files deleted by earlier runs */
+            purgedSoFar: number;
+            purgedBytesSoFar: number;
+        };
+        ReceiptCleanupResult: {
+            olderThanDays: number;
+            /**
+             * Format: date-time
+             * @description ISO 8601 timestamp (UTC)
+             * @example 2026-10-02T09:15:00.000Z
+             */
+            cutoff: string;
+            deleted: number;
+            bytes: number;
+            /** @description Files storage refused to delete; a later run retries them */
+            failed: number;
+            /** @description Eligible files still left (failures, or the run hit its time limit). Run again. */
+            remaining: number;
+        };
+        StorageUsage: {
+            /** @enum {string} */
+            driver: "s3" | "supabase";
+            /** @description Receipt files still stored (not purged) */
+            receiptsBytes: number;
+            receiptsCount: number;
+            /** @description All files in the Supabase project, every bucket (storage.objects). Null with S3 or when it cannot be read. */
+            totalBytes: number | null;
+            /** @description STORAGE_LIMIT_BYTES; defaults to 1 GiB (Supabase Free) with the supabase driver */
+            limitBytes: number | null;
+            /**
+             * Format: date-time
+             * @description ISO 8601 timestamp (UTC)
+             * @example 2026-10-02T09:15:00.000Z
+             */
+            updatedAt: string;
+        };
+        /** @description Current business configuration in force */
         AdminConfig: {
             timezone: string;
             dayCountingMode: string;
@@ -1799,34 +2167,6 @@ export interface components {
                 isOpenNow: boolean;
                 opensAt: string | null;
                 closesAt: string | null;
-            };
-        };
-        UpdateAdminConfigBody: {
-            /** @enum {string} */
-            dayCountingMode?: "ATTENDANCE_DAYS" | "CALENDAR_DAYS";
-            /** @enum {string} */
-            lateHourlyPolicy?: "BLOCK_LATE_ACTIVATION" | "ALLOW_SHORTENED_WITH_ACK";
-            schedule?: {
-                weekly: {
-                    [key: string]: {
-                        open: string;
-                        close: string;
-                    } | "closed";
-                };
-                /** @default [] */
-                overrides: {
-                    [key: string]: unknown;
-                }[];
-            };
-            paymentDestinations?: {
-                id: string;
-                bankName: string;
-                accountName: string;
-                accountNumber: string;
-                active: boolean;
-            }[];
-            support?: {
-                [key: string]: string;
             };
         };
     };
@@ -1954,6 +2294,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+            /** @description Error codes: VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    authorizeOAuth: {
+        parameters: {
+            query?: {
+                state?: string;
+            };
+            header?: never;
+            path: {
+                provider: "google" | "apple";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to Google, or to the web app sign-in page with `error` */
+            302: {
+                headers: {
+                    /** @description Google authorization URL */
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error codes: VALIDATION_ERROR */
             422: {
@@ -2212,6 +2585,44 @@ export interface operations {
             };
         };
     };
+    streamCustomerEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Customer event stream */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            /** @description Error codes: UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: ACCOUNT_INACTIVE */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listPlans: {
         parameters: {
             query?: {
@@ -2336,7 +2747,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["CheckoutForm"];
+            };
+        };
         responses: {
             /** @description Checkout order created with receipt (PENDING_VERIFICATION) */
             201: {
@@ -2422,7 +2837,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ReceiptForm"];
+            };
+        };
         responses: {
             /** @description Receipt stored */
             201: {
@@ -3183,6 +3602,83 @@ export interface operations {
             };
         };
     };
+    changeUserRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque identifier */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description ADMIN makes the account staff; USER removes staff access */
+                    role: components["schemas"]["UserRole"];
+                    /** @description Required reason, kept in the audit log */
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Role updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUser"];
+                };
+            };
+            /** @description Error codes: UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: FORBIDDEN, ACCOUNT_INACTIVE */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: INVALID_STATE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     deleteUser: {
         parameters: {
             query?: never;
@@ -3342,7 +3838,9 @@ export interface operations {
                     priceKobo: number;
                     durationValue: number;
                     durationUnit: components["schemas"]["DurationUnit"];
-                    /** @description Required for multi-day plans. v1 supports ATTENDANCE_DAYS only. */
+                    /** @description Must not be used by another ACTIVE plan. Omitted on create: the first free icon for the plan kind. */
+                    icon?: components["schemas"]["PlanIcon"];
+                    /** @description Required for multi-day plans. Passes count only the days the customer comes in, so ATTENDANCE_DAYS is the only value; CONSECUTIVE_DAYS is no longer accepted. */
                     dayCountingMode?: "ATTENDANCE_DAYS" | null;
                 };
             };
@@ -3484,7 +3982,9 @@ export interface operations {
                     priceKobo?: number;
                     durationValue?: number;
                     durationUnit?: components["schemas"]["DurationUnit"];
-                    /** @description Required for multi-day plans. v1 supports ATTENDANCE_DAYS only. */
+                    /** @description Must not be used by another ACTIVE plan. Omitted on create: the first free icon for the plan kind. */
+                    icon?: components["schemas"]["PlanIcon"];
+                    /** @description Required for multi-day plans. Passes count only the days the customer comes in, so ATTENDANCE_DAYS is the only value; CONSECUTIVE_DAYS is no longer accepted. */
                     dayCountingMode?: "ATTENDANCE_DAYS" | null;
                     /** @enum {string} */
                     type?: "BASIC" | "VIP" | "CONFERENCE" | "ADDON";
@@ -4224,7 +4724,7 @@ export interface operations {
                     /** @description Config id of the receiving account */
                     paymentDestinationId: string;
                     receivedAmountKobo: number;
-                    /** @description Required when the hourly access would be shortened by closing (§4.2) */
+                    /** @description Required when the hourly access would be shortened by closing (§4.2): the grantedMinutes shown to the customer. Accepted if it is the minutes left at activation or up to 5 more. */
                     acknowledgedShortenedMinutes?: number;
                 };
             };
@@ -4543,7 +5043,7 @@ export interface operations {
                 userId?: string;
                 planId?: string;
                 search?: string;
-                status?: "EXPIRED" | "TERMINATED";
+                status?: "ACTIVE" | "EXPIRED" | "TERMINATED";
                 startedFrom?: string;
                 startedTo?: string;
             };
@@ -4793,6 +5293,226 @@ export interface operations {
             };
         };
     };
+    createDeskSale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeskSaleBody"];
+            };
+        };
+        responses: {
+            /** @description Sold */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeskSaleResult"];
+                };
+            };
+            /** @description Error codes: UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: ACCOUNT_INACTIVE, FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: PLAN_UNAVAILABLE, PAYMENT_AMOUNT_MISMATCH, PAYMENT_ALREADY_USED, USER_HAS_ACTIVE_SESSION, OUTSIDE_OPENING_HOURS, INSUFFICIENT_TIME_BEFORE_CLOSING, IDEMPOTENCY_KEY_REUSED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewReceiptCleanup: {
+        parameters: {
+            query?: {
+                olderThanDays?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What a run would delete */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptCleanupPreview"];
+                };
+            };
+            /** @description Error codes: UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: ACCOUNT_INACTIVE, FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    runReceiptCleanup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Days since the pass ended. At least 90. */
+                    olderThanDays: number;
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Files deleted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptCleanupResult"];
+                };
+            };
+            /** @description Error codes: UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: ACCOUNT_INACTIVE, FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: IDEMPOTENCY_KEY_REUSED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getStorageUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Storage usage */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageUsage"];
+                };
+            };
+            /** @description Error codes: UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: ACCOUNT_INACTIVE, FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getAdminConfig: {
         parameters: {
             query?: never;
@@ -4910,44 +5630,6 @@ export interface operations {
                 };
             };
             /** @description Error codes: ACCOUNT_INACTIVE, FORBIDDEN */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    streamCustomerEvents: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Customer event stream */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/event-stream": string;
-                };
-            };
-            /** @description Error codes: UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error codes: ACCOUNT_INACTIVE */
             403: {
                 headers: {
                     [name: string]: unknown;

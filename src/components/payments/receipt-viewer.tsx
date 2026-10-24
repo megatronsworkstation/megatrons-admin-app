@@ -10,7 +10,6 @@ import { ResponsiveDialog } from '@/components/ui/overlay';
 import type { Schemas } from '@/lib/api/client';
 import { dayTime } from '@/lib/format';
 import { useReceiptUrl } from '@/lib/queries';
-import { purgedAt } from '@/lib/storage-cleanup';
 import { cn } from '@/lib/utils';
 
 const PdfReceipt = dynamic(() => import('./pdf-receipt'), { ssr: false, loading: () => <Skeleton className="h-64 w-full" /> });
@@ -53,7 +52,7 @@ function Stage({ url, pdf, rotation, height, onPdfFail }: { url: string; pdf: bo
 /** The real uploaded receipt (image or PDF), with zoom, rotate and full screen. Pinch also zooms. */
 export function ReceiptViewer({ purchaseId, receipt, height = 360, className }: { purchaseId: string; receipt: Receipt | null; height?: number; className?: string }) {
   // A receipt deleted by the storage cleanup has no file to fetch.
-  const deleted = purgedAt(receipt);
+  const deleted = receipt?.purgedAt ?? null;
   const { data, isPending, isError, error, refetch } = useReceiptUrl(purchaseId, deleted ? null : (receipt?.id ?? null));
   const [rotation, setRotation] = useState(0);
   const [full, setFull] = useState(false);

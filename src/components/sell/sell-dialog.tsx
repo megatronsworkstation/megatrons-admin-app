@@ -20,6 +20,7 @@ import { createDeskSale, DESK_SALES_ENABLED, type DeskPaymentMethod, type DeskSa
 import { useCustomerParam, useSellParam } from '@/lib/ui-state';
 import { useNow } from '@/lib/use-now';
 import { cn } from '@/lib/utils';
+import { PlanIcon } from '@/components/catalogue/plan-icon';
 
 type Plan = Schemas['AdminPlan'];
 
@@ -220,7 +221,10 @@ function useSellForm({ onClose }: { onClose: () => void }) {
                           <Check className="size-3.5 text-on-accent" aria-hidden />
                         </span>
                       ) : null}
-                      <span className="pr-6 text-sm font-semibold">{p.title}</span>
+                      <span className="flex items-center gap-1.5 pr-6 text-sm font-semibold">
+                        <PlanIcon plan={p} className="text-accent-fg" />
+                        {p.title}
+                      </span>
                       <span className="font-display text-xl font-semibold">{naira(p.priceKobo)}</span>
                       <span className="text-xs text-fg-3">{planMeta(p)}</span>
                     </>

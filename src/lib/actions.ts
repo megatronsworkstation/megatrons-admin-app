@@ -6,9 +6,9 @@ import { $api, type ApiFailure } from '@/lib/api/client';
 import { describeError, isCode } from '@/lib/api/errors';
 import { haptic } from '@/lib/device';
 
-export function notifyError(title: string, error: ApiFailure) {
+export function notifyError(title: string, error: ApiFailure, description = describeError(error)) {
   haptic('error');
-  toast.error(title, { description: describeError(error) });
+  toast.error(title, { description });
 }
 
 export function notifyDone(title: string, description?: string) {

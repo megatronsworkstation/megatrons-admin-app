@@ -20,6 +20,7 @@ import { dayTime, naira, time } from '@/lib/format';
 import { useMediaQuery } from '@/lib/device';
 import { groupOrders, type Order } from '@/lib/queries';
 import { cn } from '@/lib/utils';
+import { PlanIcon } from '@/components/catalogue/plan-icon';
 
 const STATUSES = [
   { id: 'all', label: 'All Statuses' },
@@ -272,7 +273,10 @@ export default function PaymentsPage() {
                         <td className={cn('hidden px-5 py-3.5 md:table-cell', split && 'md:hidden')}>
                           <div className="flex flex-wrap gap-1">
                             {o.purchases.map((p) => (
-                              <Chip key={p.id}>{p.plan.title}</Chip>
+                              <Chip key={p.id}>
+                                <PlanIcon plan={p.plan} className="size-3.5" />
+                                {p.plan.title}
+                              </Chip>
                             ))}
                           </div>
                         </td>

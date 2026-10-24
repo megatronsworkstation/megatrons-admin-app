@@ -26,6 +26,7 @@ import {
   type Session,
   type User,
 } from './data';
+import { freeIcon, isPlanIcon } from '@/components/catalogue/plan-icon';
 import { receiptPdf, receiptSvg } from './receipts';
 
 type Code = Schemas['Error']['code'];
@@ -312,6 +313,12 @@ function planFields(input: Partial<Plan> & { dayCountingMode?: string | null }, 
   if (input.priceKobo != null && (!Number.isInteger(input.priceKobo) || input.priceKobo <= 0)) fieldErrors.priceKobo = ['Must be more than ₦0'];
   if (input.durationValue != null && (!Number.isInteger(input.durationValue) || input.durationValue <= 0)) fieldErrors.durationValue = ['Must be at least 1'];
   if (input.dayCountingMode && input.dayCountingMode !== 'ATTENDANCE_DAYS') fieldErrors.dayCountingMode = ['Only ATTENDANCE_DAYS is supported'];
+  // Like the API: icons come from the set, and no two plans on sale share one.
+  if (input.icon != null) {
+    const owner = db.plans.find((p) => p.id !== current?.id && p.status === 'ACTIVE' && p.icon === input.icon);
+    if (!isPlanIcon(input.icon)) fieldErrors['body.icon'] = ['Invalid option'];
+    else if (owner) fieldErrors['body.icon'] = [`Already used by the active plan "${owner.title}".`];
+  }
   if (Object.keys(fieldErrors).length) fail('VALIDATION_ERROR', 'Check the highlighted fields.', fieldErrors);
   const title = input.title?.trim();
   if (title && db.plans.some((p) => p.id !== current?.id && p.status === 'ACTIVE' && p.title.toLowerCase() === title.toLowerCase())) {
@@ -462,10 +469,11 @@ export function createHandlers(scenario: Scenario) {
         if (!fields.title || !fields.priceKobo || !fields.durationValue || !fields.durationUnit) fail('VALIDATION_ERROR', 'Name, price and length are required.');
         const type = fields.type ?? 'BASIC';
         const now = iso(Date.now());
+        const taken = new Set(db.plans.filter((p) => p.status === 'ACTIVE').map((p) => p.icon));
         const plan: Plan = {
           id: newId(),
           title: fields.title,
-          icon: 'desk',
+          icon: fields.icon ?? freeIcon({ type, durationUnit: fields.durationUnit, durationValue: fields.durationValue }, taken),
           color: '#AAFF7E',
           type,
           priceKobo: fields.priceKobo,
@@ -512,7 +520,9 @@ export function createHandlers(scenario: Scenario) {
         if (db.plans.some((p) => p.id !== plan.id && p.status === 'ACTIVE' && p.title.toLowerCase() === plan.title.toLowerCase())) {
           fail('DUPLICATE_PLAN_TITLE', `There's already a plan on sale called ${plan.title}.`);
         }
-        Object.assign(plan, { status: 'ACTIVE', archivedAt: null, updatedAt: iso(Date.now()) });
+        const taken = new Set(db.plans.filter((p) => p.status === 'ACTIVE').map((p) => p.icon));
+        const icon = taken.has(plan.icon) ? freeIcon(plan, taken) : plan.icon;
+        Object.assign(plan, { status: 'ACTIVE', archivedAt: null, updatedAt: iso(Date.now()), icon });
         return json(plan);
       }),
     ),
@@ -836,7 +846,7 @@ export function createHandlers(scenario: Scenario) {
         const c = cleanupCandidates(olderThanDays);
         const now = iso(Date.now());
         for (const r of c.receipts) r.purgedAt = now;
-        const result = { olderThanDays, cutoff: iso(c.cutoff), deleted: c.receipts.length, bytes: c.receipts.reduce((n, r) => n + r.sizeBytes, 0), failed: 0 };
+        const result = { olderThanDays, cutoff: iso(c.cutoff), deleted: c.receipts.length, bytes: c.receipts.reduce((n, r) => n + r.sizeBytes, 0), failed: 0, remaining: 0 };
         cleanups.set(key, result);
         return json(result);
       }),
