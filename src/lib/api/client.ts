@@ -13,6 +13,13 @@ const idempotency: Middleware = {
     if (request.method !== 'GET' && request.method !== 'HEAD' && !request.headers.has('Idempotency-Key')) {
       request.headers.set('Idempotency-Key', crypto.randomUUID());
     }
+    try {
+      const url = new URL(request.url, typeof window !== 'undefined' ? window.location.origin : 'http://localhost');
+      if (url.searchParams.get('cursor') === '0' || url.searchParams.get('cursor') === '') {
+        url.searchParams.delete('cursor');
+        return new Request(url.toString(), request);
+      }
+    } catch {}
     return request;
   },
 };
