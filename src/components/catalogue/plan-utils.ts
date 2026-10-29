@@ -2,7 +2,7 @@ import type { Schemas } from '@/lib/api/client';
 
 export type Plan = Schemas['AdminPlan'];
 export type PlanTier = Plan['type'];
-export type PlanTypeRecord = Schemas['PlanType'];
+export type PlanTypeRecord = Schemas['PlanType'] & { icon?: string | null };
 
 export const TIERS: { id: PlanTier; label: string }[] = [
   { id: 'BASIC', label: 'Basic' },

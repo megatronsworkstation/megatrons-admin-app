@@ -610,7 +610,7 @@ export function CustomerPanel({ customerId, onClose }: { customerId: string; onC
               </>
             )}
           </div>
-          <IconButton icon={Users} label="Open full profile" onPress={() => router.push(`/customers/${customerId}`)} />
+          <IconButton icon={Users} label="Open full profile" onPress={() => router.push(`/customers?customer=${customerId}`)} />
           <IconButton icon={X} label="Close" onPress={onClose} />
         </div>
         {c ? (

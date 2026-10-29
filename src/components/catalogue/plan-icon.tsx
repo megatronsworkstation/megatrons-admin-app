@@ -85,7 +85,8 @@ interface PlanLike {
 export function suitedIcons(p: Omit<PlanLike, 'icon'>): PlanIconName[] {
   if (p.type === 'VIP') return ['crown', 'gem', 'star', 'sparkles', 'rocket'];
   if (p.type === 'CONFERENCE') return ['presentation', 'users', 'mic', 'building-2', 'briefcase'];
-  if (p.type === 'ADDON') return ['lock', 'key-round', 'laptop', 'monitor', 'headphones', 'armchair'];
+  if (p.type === 'ADDON') return ['laptop', 'monitor', 'headphones', 'armchair', 'lock', 'key-round'];
+  if (p.type === 'BASIC') return ['clock', 'timer', 'hourglass', 'sun', 'calendar-days'];
   if (p.durationUnit === 'HOURS') return ['clock', 'timer', 'hourglass', 'zap', 'coffee'];
   if (p.durationValue <= 1) return ['sun', 'sunrise', 'sunset', 'coffee'];
   return ['calendar-days', 'calendar-range', 'calendar-check', 'calendar', 'calendar-heart'];

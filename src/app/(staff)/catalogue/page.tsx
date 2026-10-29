@@ -191,7 +191,14 @@ function TypesTable({ types, onEdit }: { types: PlanTypeRecord[]; onEdit: (t: Pl
           <tbody className="divide-y divide-line">
             {ordered.map((type) => (
               <tr key={type.id} className="transition-colors hover:bg-surface-2/60">
-                <td className="px-4 py-3 font-semibold">{tierLabel(type.name)}</td>
+                <td className="px-4 py-3 font-semibold">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex size-7 items-center justify-center rounded-lg border border-line bg-surface-2 text-fg-2">
+                      <PlanIcon plan={{ icon: type.icon, type: type.name, durationUnit: 'DAYS', durationValue: 1 }} className="size-4" />
+                    </div>
+                    <span>{tierLabel(type.name)}</span>
+                  </div>
+                </td>
                 <td className="px-4 py-3">
                   <PerkChips perks={type.perks} />
                 </td>
@@ -207,11 +214,16 @@ function TypesTable({ types, onEdit }: { types: PlanTypeRecord[]; onEdit: (t: Pl
         {ordered.map((type) => (
           <li key={type.id} className="flex items-start gap-3 py-3 pl-4 pr-2">
             <div className="min-w-0 flex-1 space-y-2">
-              <p className="text-[15px] font-semibold">{tierLabel(type.name)}</p>
+              <div className="flex items-center gap-2">
+                <div className="flex size-6 items-center justify-center rounded-md border border-line bg-surface-2 text-fg-2">
+                  <PlanIcon plan={{ icon: type.icon, type: type.name, durationUnit: 'DAYS', durationValue: 1 }} className="size-3.5" />
+                </div>
+                <p className="text-[15px] font-semibold">{tierLabel(type.name)}</p>
+              </div>
               <PerkChips perks={type.perks} />
             </div>
             <Button size="sm" variant="ghost" icon={Pencil} onPress={() => onEdit(type)}>
-              Edit perks
+              Edit
             </Button>
           </li>
         ))}

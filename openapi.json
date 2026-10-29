@@ -981,7 +981,18 @@
             "sessionCookie": []
           }
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "schema": {
+              "description": "Unique per logical write; retries reuse it (§7)",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_\\-:.]{8,128}$"
+            },
+            "description": "Unique per logical write; retries reuse it (§7)"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1071,7 +1082,7 @@
     "/v1/purchases/checkout": {
       "post": {
         "operationId": "checkoutPlanPurchases",
-        "summary": "Checkout multiple plan purchases with receipt upload in one atomic action",
+        "summary": "Checkout multiple plan purchases in one atomic action",
         "description": "Atomically creates purchase sessions with status PENDING_VERIFICATION and stores the receipt and its metadata. The receipt is stored privately before the order commits.",
         "tags": [
           "Purchases"
@@ -1081,13 +1092,55 @@
             "sessionCookie": []
           }
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "schema": {
+              "description": "Unique per logical write; retries reuse it (§7)",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_\\-:.]{8,128}$"
+            },
+            "description": "Unique per logical write; retries reuse it (§7)"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
-            "multipart/form-data": {
+            "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CheckoutForm"
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "planId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "description": "Opaque identifier",
+                          "example": "0199a3b2-5c1e-7d2a-9f10-3b4c5d6e7f80"
+                        },
+                        "quantity": {
+                          "default": 1,
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 100
+                        }
+                      },
+                      "required": [
+                        "planId"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "items"
+                ]
               }
             }
           }
@@ -1220,6 +1273,16 @@
             },
             "required": true,
             "description": "Opaque identifier"
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "schema": {
+              "description": "Unique per logical write; retries reuse it (§7)",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_\\-:.]{8,128}$"
+            },
+            "description": "Unique per logical write; retries reuse it (§7)"
           }
         ],
         "requestBody": {
@@ -3024,7 +3087,7 @@
                     "$ref": "#/components/schemas/DurationUnit"
                   },
                   "icon": {
-                    "description": "Must not be used by another ACTIVE plan. Omitted on create: the first free icon for the plan kind.",
+                    "description": "Icon for the plan. If omitted, takes the icon of the plan type.",
                     "$ref": "#/components/schemas/PlanIcon"
                   },
                   "dayCountingMode": {
@@ -3250,7 +3313,7 @@
                     "$ref": "#/components/schemas/DurationUnit"
                   },
                   "icon": {
-                    "description": "Must not be used by another ACTIVE plan. Omitted on create: the first free icon for the plan kind.",
+                    "description": "Icon for the plan. If omitted, takes the icon of the plan type.",
                     "$ref": "#/components/schemas/PlanIcon"
                   },
                   "dayCountingMode": {
@@ -3598,7 +3661,7 @@
     "/v1/admin/types/{id}": {
       "patch": {
         "operationId": "updateType",
-        "summary": "Edit a plan type's perks",
+        "summary": "Edit a plan type's perks and icon",
         "description": "**Admin only.**",
         "tags": [
           "Admin · Plans & perks"
@@ -3632,11 +3695,11 @@
                 "properties": {
                   "perks": {
                     "type": "string"
+                  },
+                  "icon": {
+                    "$ref": "#/components/schemas/PlanIcon"
                   }
-                },
-                "required": [
-                  "perks"
-                ]
+                }
               }
             }
           }
@@ -4105,6 +4168,16 @@
             },
             "required": true,
             "description": "Opaque identifier"
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "schema": {
+              "description": "Unique per logical write; retries reuse it (§7)",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_\\-:.]{8,128}$"
+            },
+            "description": "Unique per logical write; retries reuse it (§7)"
           }
         ],
         "requestBody": {
@@ -4222,6 +4295,16 @@
             },
             "required": true,
             "description": "Opaque identifier"
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "schema": {
+              "description": "Unique per logical write; retries reuse it (§7)",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_\\-:.]{8,128}$"
+            },
+            "description": "Unique per logical write; retries reuse it (§7)"
           }
         ],
         "requestBody": {
@@ -4407,7 +4490,18 @@
             "sessionCookie": []
           }
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "schema": {
+              "description": "Unique per logical write; retries reuse it (§7)",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_\\-:.]{8,128}$"
+            },
+            "description": "Unique per logical write; retries reuse it (§7)"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -4552,6 +4646,16 @@
             },
             "required": true,
             "description": "Opaque identifier"
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "schema": {
+              "description": "Unique per logical write; retries reuse it (§7)",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_\\-:.]{8,128}$"
+            },
+            "description": "Unique per logical write; retries reuse it (§7)"
           }
         ],
         "responses": {
@@ -5216,6 +5320,16 @@
             },
             "required": true,
             "description": "Opaque identifier"
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "schema": {
+              "description": "Unique per logical write; retries reuse it (§7)",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_\\-:.]{8,128}$"
+            },
+            "description": "Unique per logical write; retries reuse it (§7)"
           }
         ],
         "requestBody": {
@@ -5467,7 +5581,18 @@
             "sessionCookie": []
           }
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "schema": {
+              "description": "Unique per logical write; retries reuse it (§7)",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_\\-:.]{8,128}$"
+            },
+            "description": "Unique per logical write; retries reuse it (§7)"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -5620,7 +5745,18 @@
             "sessionCookie": []
           }
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "schema": {
+              "description": "Unique per logical write; retries reuse it (§7)",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_\\-:.]{8,128}$"
+            },
+            "description": "Unique per logical write; retries reuse it (§7)"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -5922,30 +6058,6 @@
           "DAYS"
         ]
       },
-      "CheckoutForm": {
-        "type": "object",
-        "properties": {
-          "receipt": {
-            "type": "string",
-            "format": "binary",
-            "description": "JPEG, PNG or PDF, at most 4 MiB. The declared type must match the file content."
-          },
-          "items": {
-            "type": "string",
-            "description": "JSON array of `{ planId, quantity }`, 1 to 100 passes in total",
-            "example": "[{\"planId\":\"0192…\",\"quantity\":2}]"
-          },
-          "paymentReference": {
-            "description": "Reference the customer used on the transfer. Generated when omitted.",
-            "type": "string",
-            "maxLength": 100
-          }
-        },
-        "required": [
-          "receipt",
-          "items"
-        ]
-      },
       "ReceiptForm": {
         "type": "object",
         "properties": {
@@ -6027,7 +6139,7 @@
           "mic",
           "headphones"
         ],
-        "description": "Lucide icon name. Each ACTIVE plan has its own."
+        "description": "Lucide icon name."
       },
       "DeskSaleBody": {
         "type": "object",
@@ -7778,6 +7890,33 @@
               "null"
             ]
           },
+          "sessionsCount": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "totalSpendKobo": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "lastVisitAt": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "description": "ISO 8601 timestamp (UTC)",
+                "example": "2026-10-02T09:15:00.000Z"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -7801,6 +7940,9 @@
           "lastVerifiedPurchaseAt",
           "hasActiveSession",
           "pendingEmailChange",
+          "sessionsCount",
+          "totalSpendKobo",
+          "lastVisitAt",
           "createdAt"
         ],
         "additionalProperties": false
@@ -7942,6 +8084,10 @@
           "perks": {
             "type": "string"
           },
+          "icon": {
+            "default": "clock",
+            "$ref": "#/components/schemas/PlanIcon"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -7961,6 +8107,7 @@
           "id",
           "name",
           "perks",
+          "icon",
           "createdAt",
           "updatedAt"
         ],
