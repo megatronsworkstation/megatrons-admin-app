@@ -19,6 +19,7 @@ import { $api } from '@/lib/api/client';
 import { dayTime, naira, time } from '@/lib/format';
 import { useMediaQuery } from '@/lib/device';
 import { groupOrders, type Order } from '@/lib/queries';
+import { notifyDone, notifyError, useStaffActions } from '@/lib/actions';
 import { cn } from '@/lib/utils';
 import { PlanIcon } from '@/components/catalogue/plan-icon';
 
@@ -60,10 +61,29 @@ function exportCsv(orders: Order[]) {
   URL.revokeObjectURL(url);
 }
 
-/** Read-only view for orders that aren't waiting for review. */
-function OrderSummary({ order }: { order: Order }) {
+/** Payment history detail view. */
+function OrderSummary({ order, onVerified }: { order: Order; onVerified?: () => void }) {
   const p = order.purchases[0];
   const status = STATUS_CHIP[order.status];
+  const actions = useStaffActions();
+  const [verifying, setVerifying] = useState(false);
+
+  const handleManualVerify = async () => {
+    setVerifying(true);
+    try {
+      await actions.verify.mutateAsync({
+        params: { path: { id: p.id }, header: { 'idempotency-key': crypto.randomUUID() } },
+        body: { verifiedPaymentReference: `MANUAL-${order.reference}` },
+      });
+      notifyDone('Payment verified', `Order ${order.reference} moved to desk`);
+      onVerified?.();
+    } catch (e) {
+      notifyError("Couldn't verify payment", e as never);
+    } finally {
+      setVerifying(false);
+    }
+  };
+
   return (
     <div className="space-y-4 overflow-y-auto p-5">
       <div className="flex items-center gap-2">
@@ -75,19 +95,35 @@ function OrderSummary({ order }: { order: Order }) {
           “{p.rejectionReason}”
         </Notice>
       ) : null}
-      {order.status === 'AWAITING_RECEIPT' ? (
-        <Notice tone="warning" icon={Hourglass} title="Waiting for the customer to send a receipt">
-          It changes to Pending Review as soon as they upload one.
+      {order.status === 'PENDING_VERIFICATION' ? (
+        <Notice tone="warning" icon={Clock4} title="Awaiting automated transfer verification">
+          Nomba automatically verifies the transaction and moves the order to the front desk pending list once confirmed.
         </Notice>
       ) : null}
       <DetailRows>
+        <DetailRow label="Customer">{order.customer.name ? `${order.customer.name} (${order.customer.email})` : order.customer.email}</DetailRow>
+        {order.customer.phone ? <DetailRow label="Phone">{order.customer.phone}</DetailRow> : null}
         <DetailRow label="Amount">{naira(order.totalKobo)}</DetailRow>
         <DetailRow label="Plan">{order.purchases.map((x) => x.plan.title).join(', ')}</DetailRow>
         <DetailRow label="Ordered">{dayTime(order.createdAt)}</DetailRow>
-        {order.submittedAt ? <DetailRow label="Receipt sent">{dayTime(order.submittedAt)}</DetailRow> : null}
-        {p.reviewedAt ? <DetailRow label="Reviewed">{dayTime(p.reviewedAt)}</DetailRow> : null}
-        {order.status === 'VERIFIED' ? <DetailRow label="Pass">{p.usageSessionId ? 'Started' : 'Not started yet'}</DetailRow> : null}
+        {order.reference ? <DetailRow label="Payment Reference">{order.reference}</DetailRow> : null}
+        {p.reviewedAt ? <DetailRow label="Verified">{dayTime(p.reviewedAt)}</DetailRow> : null}
+        {order.status === 'VERIFIED' ? <DetailRow label="Pass">{p.usageSessionId ? 'Started' : 'Ready for Check-in at Desk'}</DetailRow> : null}
       </DetailRows>
+      {order.status === 'PENDING_VERIFICATION' && (
+        <div className="pt-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={CircleCheck}
+            isPending={verifying}
+            onPress={handleManualVerify}
+            className="w-full"
+          >
+            Manual Verify Override
+          </Button>
+        </div>
+      )}
       {order.latestReceipt ? <ReceiptViewer purchaseId={p.id} receipt={order.latestReceipt} height={420} /> : null}
     </div>
   );
@@ -131,7 +167,7 @@ export default function PaymentsPage() {
       .sort((a, b) => new Date(b.submittedAt ?? b.createdAt).getTime() - new Date(a.submittedAt ?? a.createdAt).getTime());
   }, [query.data, range]);
 
-  const selected = orders.find((o) => o.key === selectedKey);
+  const selected = orders.find((o) => o.key === selectedKey || o.reference === selectedKey || o.purchases.some((p) => p.id === selectedKey));
   const index = selected ? orders.indexOf(selected) : -1;
   const filtersOn = !!term || status !== 'all' || range.preset !== 'all-time';
   const reset = () => {
@@ -178,7 +214,7 @@ export default function PaymentsPage() {
           <header className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <h1 className="font-display text-2xl font-semibold tracking-tight">Payments</h1>
-              <p className="mt-0.5 hidden text-sm text-fg-3 sm:block">Review bank transfer receipts and payment history</p>
+              <p className="mt-0.5 hidden text-sm text-fg-3 sm:block">Payment history and automated transfer verifications</p>
             </div>
             <div className="flex items-center gap-2">
               <Button icon={Download} onPress={() => exportCsv(orders)} isDisabled={!orders.length} className="max-sm:hidden">
@@ -245,7 +281,23 @@ export default function PaymentsPage() {
                     const active = o.key === selectedKey;
                     const checked = marks[o.key];
                     return (
-                      <tr key={o.key} className={cn('transition-colors', active ? 'bg-accent-soft/60' : 'hover:bg-surface-2/60')}>
+                      <tr
+                        key={o.key}
+                        tabIndex={0}
+                        role="button"
+                        aria-label={`Review order ${o.reference} for ${o.customer.name ?? o.customer.email}`}
+                        onClick={() => setSelectedKey(o.key)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setSelectedKey(o.key);
+                          }
+                        }}
+                        className={cn(
+                          'cursor-pointer transition-colors outline-none focus-visible:bg-surface-2',
+                          active ? 'bg-accent-soft/60' : 'hover:bg-surface-2/60',
+                        )}
+                      >
                         <td className={cn('hidden whitespace-nowrap px-5 py-3.5 text-fg-2 md:table-cell', split && 'md:hidden')}>{dayTime(o.submittedAt ?? o.createdAt)}</td>
                         {/* On phones this column takes the spare width and truncates, so the row never overflows. */}
                         <td className={cn('w-full max-w-0 py-3.5 pl-3 pr-2 md:px-5', !split && 'md:w-auto md:max-w-none')}>
@@ -284,9 +336,9 @@ export default function PaymentsPage() {
                         <td className={cn('hidden whitespace-nowrap px-5 py-3.5 md:table-cell', split && 'md:hidden')}>
                           {chip ? <Chip tone={chip.tone} icon={chip.icon}>{chip.label}</Chip> : o.status}
                         </td>
-                        <td className="py-3.5 pl-1 pr-3 text-right md:px-5">
-                          <Button size="sm" variant={o.status === 'PENDING_VERIFICATION' ? 'primary' : 'ghost'} icon={Eye} onPress={() => setSelectedKey(o.key)} className="touch:h-11">
-                            Review
+                        <td className="py-3.5 pl-1 pr-3 text-right md:px-5" onClick={(e) => e.stopPropagation()}>
+                          <Button size="sm" variant="ghost" icon={Eye} onPress={() => setSelectedKey(o.key)} className="touch:h-11">
+                            Details
                           </Button>
                         </td>
                       </tr>

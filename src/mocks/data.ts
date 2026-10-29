@@ -97,6 +97,7 @@ export function buildDb(scenario: Scenario) {
           : name === 'CONFERENCE'
             ? 'Projector, Whiteboard, Up to 8 people'
             : '',
+    icon: (name === 'BASIC' ? 'coffee' : name === 'VIP' ? 'star' : name === 'CONFERENCE' ? 'users' : 'clock') as Schemas['PlanIcon'],
     createdAt: iso(now - 200 * DAY),
     updatedAt: iso(now - 200 * DAY),
   }));
@@ -193,6 +194,9 @@ export function buildDb(scenario: Scenario) {
     lastVerifiedPurchaseAt: null,
     hasActiveSession: false,
     pendingEmailChange: null,
+    sessionsCount: 0,
+    totalSpendKobo: 0,
+    lastVisitAt: null,
     createdAt: iso(now - (220 - i * 3) * DAY),
   }));
   const user = (name: string) => db.users.find((u) => u.name === name)!;

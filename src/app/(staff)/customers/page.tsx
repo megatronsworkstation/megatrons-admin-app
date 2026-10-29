@@ -1,7 +1,6 @@
 'use client';
 
-import { ChevronRight, Search, UserPlus, Users, X } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { ChevronRight, Search, TriangleAlert, UserPlus, Users, X } from 'lucide-react';
 import { parseAsStringLiteral, useQueryState } from 'nuqs';
 import { useEffect, useMemo, useState } from 'react';
 import { GridList, GridListItem, Input, SearchField } from 'react-aria-components';
@@ -13,23 +12,21 @@ import { EmptyState, Notice, SkeletonRows } from '@/components/ui/misc';
 import { Segmented } from '@/components/ui/segmented';
 import { $api, type Schemas } from '@/lib/api/client';
 import { describeError } from '@/lib/api/errors';
-import { day, maskPhone } from '@/lib/format';
-import { TriangleAlert } from 'lucide-react';
+import { day, maskPhone, naira } from '@/lib/format';
+import { useCustomerParam } from '@/lib/ui-state';
 
-type Customer = Schemas['AdminUser'];
+type Customer = Schemas['AdminUser'] & {
+  sessionsCount?: number;
+  totalSpendKobo?: number;
+  lastVisitAt?: string | null;
+};
+
 const FILTERS = ['all', 'active', 'suspended', 'deactivated'] as const;
 
-function StatusChip({ c }: { c: Customer }) {
-  if (c.status === 'SUSPENDED') return <Chip tone="danger">Suspended</Chip>;
-  if (c.status === 'DEACTIVATED') return <Chip tone="danger">Deactivated</Chip>;
-  if (c.hasActiveSession) return <Chip tone="success">Pass active</Chip>;
-  return <span className="text-[13px] text-fg-3">No active pass</span>;
-}
-
 export default function CustomersPage() {
-  const router = useRouter();
   const [q, setQ] = useQueryState('q', { defaultValue: '' });
   const [filter, setFilter] = useQueryState('filter', parseAsStringLiteral(FILTERS).withDefault('all'));
+  const [, setCustomerParam] = useCustomerParam();
   const [input, setInput] = useState(q);
   const [adding, setAdding] = useState(false);
 
@@ -50,11 +47,11 @@ export default function CustomersPage() {
   );
 
   const customers = useMemo(() => {
-    const all = query.data?.pages.flatMap((p) => p.items) ?? [];
+    const all = (query.data?.pages.flatMap((p) => p.items) ?? []) as Customer[];
     return filter === 'active' ? all.filter((c) => c.hasActiveSession && c.status === 'ACTIVE') : all;
   }, [query.data, filter]);
 
-  const open = (id: string) => router.push(`/customers/${id}`);
+  const open = (id: string) => setCustomerParam(id);
 
   return (
     <div className="mx-auto max-w-[1180px] space-y-5 px-4 pb-8 pt-[max(12px,env(safe-area-inset-top))] md:px-7 md:pt-6">
@@ -107,12 +104,13 @@ export default function CustomersPage() {
         </Notice>
       ) : (
         <div className="overflow-hidden rounded-2xl border border-line bg-surface md:rounded-[14px]">
-          <div aria-hidden className="hidden h-9 items-center gap-3 bg-surface-2 px-3.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-fg-3 lg:flex">
-            <span className="flex-1">Customer</span>
-            <span className="w-40">Pass</span>
-            <span className="w-28">Last purchase</span>
-            <span className="w-24">Joined</span>
-            <span className="w-4" />
+          <div aria-hidden className="hidden h-9 items-center gap-4 bg-surface-2 px-4 text-[11px] font-semibold uppercase tracking-[0.05em] text-fg-3 lg:flex">
+            <span className="w-64 shrink-0">Customer</span>
+            <span className="flex-1 text-right">Sessions</span>
+            <span className="flex-1 text-right">Total spend</span>
+            <span className="flex-1 text-right">Last visit</span>
+            <span className="flex-1 text-right">Joined</span>
+            <span className="w-4 shrink-0" />
           </div>
           {query.isPending ? (
             <SkeletonRows rows={6} />
@@ -122,24 +120,40 @@ export default function CustomersPage() {
                 <GridListItem
                   id={c.id}
                   textValue={c.name ?? c.email}
-                  className="flex min-h-[60px] cursor-default items-center gap-3 px-3.5 py-2.5 outline-none data-focus-visible:bg-surface-2 data-hovered:bg-surface-2/60 data-pressed:bg-surface-2 touch:min-h-[68px]"
+                  className="flex min-h-[60px] cursor-default items-center gap-4 px-4 py-2.5 outline-none data-focus-visible:bg-surface-2 data-hovered:bg-surface-2/60 data-pressed:bg-surface-2 touch:min-h-[68px]"
                 >
-                  <Avatar name={c.name ?? c.email} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-semibold md:text-sm">{c.name ?? c.email}</p>
-                    <p className="truncate text-[13px] text-fg-3 md:text-xs">
-                      {c.email}
-                      <span className="lg:hidden"> · {maskPhone(c.phone)}</span>
+                  <div className="flex min-w-0 flex-1 items-center gap-3 lg:w-64 lg:flex-initial lg:shrink-0">
+                    <Avatar name={c.name ?? c.email} size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="truncate text-[15px] font-semibold md:text-sm">{c.name ?? c.email}</p>
+                        {c.status === 'SUSPENDED' ? <Chip tone="danger">Suspended</Chip> : null}
+                        {c.status === 'DEACTIVATED' ? <Chip tone="danger">Deactivated</Chip> : null}
+                      </div>
+                      <p className="truncate text-[13px] text-fg-3 md:text-xs">
+                        {c.email}
+                        <span className="lg:hidden"> · {maskPhone(c.phone)}</span>
+                      </p>
+                    </div>
+                  </div>
+                  <p className="hidden flex-1 text-right text-[13px] font-medium text-fg-2 lg:block">
+                    {c.sessionsCount ?? 0}
+                  </p>
+                  <p className="hidden flex-1 text-right font-display text-[13px] font-semibold text-fg lg:block">
+                    {naira(c.totalSpendKobo ?? 0)}
+                  </p>
+                  <p className="hidden flex-1 text-right text-[13px] text-fg-2 lg:block">
+                    {c.lastVisitAt ? day(c.lastVisitAt) : '—'}
+                  </p>
+                  <p className="hidden flex-1 text-right text-[13px] text-fg-2 lg:block">
+                    {day(c.createdAt)}
+                  </p>
+                  <div className="flex flex-col items-end gap-0.5 lg:hidden">
+                    <p className="font-display text-[13px] font-semibold text-fg">{naira(c.totalSpendKobo ?? 0)}</p>
+                    <p className="text-[11px] text-fg-3">
+                      {c.sessionsCount ?? 0} {c.sessionsCount === 1 ? 'session' : 'sessions'} · {c.lastVisitAt ? day(c.lastVisitAt) : 'No visit'}
                     </p>
                   </div>
-                  <div className="hidden w-40 lg:block">
-                    <StatusChip c={c} />
-                  </div>
-                  <div className="lg:hidden">
-                    {c.status !== 'ACTIVE' || c.hasActiveSession ? <StatusChip c={c} /> : null}
-                  </div>
-                  <p className="hidden w-28 text-[13px] text-fg-2 lg:block">{c.lastPurchaseAt ? day(c.lastPurchaseAt) : '—'}</p>
-                  <p className="hidden w-24 text-[13px] text-fg-2 lg:block">{day(c.createdAt)}</p>
                   <ChevronRight className="size-4 shrink-0 text-fg-3" aria-hidden />
                 </GridListItem>
               )}

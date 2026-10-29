@@ -272,7 +272,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Checkout multiple plan purchases with receipt upload in one atomic action
+         * Checkout multiple plan purchases in one atomic action
          * @description Atomically creates purchase sessions with status PENDING_VERIFICATION and stores the receipt and its metadata. The receipt is stored privately before the order commits.
          */
         post: operations["checkoutPlanPurchases"];
@@ -686,7 +686,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Edit a plan type's perks
+         * Edit a plan type's perks and icon
          * @description **Admin only.**
          */
         patch: operations["updateType"];
@@ -1162,20 +1162,6 @@ export interface components {
     schemas: {
         /** @enum {string} */
         DurationUnit: "HOURS" | "DAYS";
-        CheckoutForm: {
-            /**
-             * Format: binary
-             * @description JPEG, PNG or PDF, at most 4 MiB. The declared type must match the file content.
-             */
-            receipt: string;
-            /**
-             * @description JSON array of `{ planId, quantity }`, 1 to 100 passes in total
-             * @example [{"planId":"0192…","quantity":2}]
-             */
-            items: string;
-            /** @description Reference the customer used on the transfer. Generated when omitted. */
-            paymentReference?: string;
-        };
         ReceiptForm: {
             /**
              * Format: binary
@@ -1192,7 +1178,7 @@ export interface components {
         /** @enum {string} */
         PlanStatus: "ACTIVE" | "ARCHIVED";
         /**
-         * @description Lucide icon name. Each ACTIVE plan has its own.
+         * @description Lucide icon name.
          * @enum {string}
          */
         PlanIcon: "clock" | "timer" | "hourglass" | "sun" | "sunrise" | "sunset" | "moon" | "calendar" | "calendar-days" | "calendar-range" | "calendar-check" | "calendar-heart" | "crown" | "gem" | "star" | "sparkles" | "rocket" | "briefcase" | "laptop" | "monitor" | "coffee" | "users" | "presentation" | "door-open" | "armchair" | "lock" | "key-round" | "zap" | "leaf" | "building-2" | "mic" | "headphones";
@@ -1684,6 +1670,12 @@ export interface components {
             lastVerifiedPurchaseAt: string | null;
             hasActiveSession: boolean;
             pendingEmailChange: string | null;
+            /** @default 0 */
+            sessionsCount: number;
+            /** @default 0 */
+            totalSpendKobo: number;
+            /** @default null */
+            lastVisitAt: string | null;
             /**
              * Format: date-time
              * @description ISO 8601 timestamp (UTC)
@@ -1740,6 +1732,8 @@ export interface components {
             /** @enum {string} */
             name: "BASIC" | "VIP" | "CONFERENCE" | "ADDON";
             perks: string;
+            /** @default clock */
+            icon: components["schemas"]["PlanIcon"];
             /**
              * Format: date-time
              * @description ISO 8601 timestamp (UTC)
@@ -2791,7 +2785,10 @@ export interface operations {
     startPlanPurchase: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Unique per logical write; retries reuse it (§7) */
+                "idempotency-key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -2867,13 +2864,27 @@ export interface operations {
     checkoutPlanPurchases: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Unique per logical write; retries reuse it (§7) */
+                "idempotency-key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "multipart/form-data": components["schemas"]["CheckoutForm"];
+                "application/json": {
+                    items: {
+                        /**
+                         * Format: uuid
+                         * @description Opaque identifier
+                         * @example 0199a3b2-5c1e-7d2a-9f10-3b4c5d6e7f80
+                         */
+                        planId: string;
+                        /** @default 1 */
+                        quantity?: number;
+                    }[];
+                };
             };
         };
         responses: {
@@ -2954,7 +2965,10 @@ export interface operations {
     uploadPlanPurchaseReceipt: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Unique per logical write; retries reuse it (§7) */
+                "idempotency-key"?: string;
+            };
             path: {
                 /** @description Opaque identifier */
                 id: string;
@@ -4009,7 +4023,7 @@ export interface operations {
                     priceKobo: number;
                     durationValue: number;
                     durationUnit: components["schemas"]["DurationUnit"];
-                    /** @description Must not be used by another ACTIVE plan. Omitted on create: the first free icon for the plan kind. */
+                    /** @description Icon for the plan. If omitted, takes the icon of the plan type. */
                     icon?: components["schemas"]["PlanIcon"];
                     /** @description Required for multi-day plans. Passes count only the days the customer comes in, so ATTENDANCE_DAYS is the only value; CONSECUTIVE_DAYS is no longer accepted. */
                     dayCountingMode?: "ATTENDANCE_DAYS" | null;
@@ -4153,7 +4167,7 @@ export interface operations {
                     priceKobo?: number;
                     durationValue?: number;
                     durationUnit?: components["schemas"]["DurationUnit"];
-                    /** @description Must not be used by another ACTIVE plan. Omitted on create: the first free icon for the plan kind. */
+                    /** @description Icon for the plan. If omitted, takes the icon of the plan type. */
                     icon?: components["schemas"]["PlanIcon"];
                     /** @description Required for multi-day plans. Passes count only the days the customer comes in, so ATTENDANCE_DAYS is the only value; CONSECUTIVE_DAYS is no longer accepted. */
                     dayCountingMode?: "ATTENDANCE_DAYS" | null;
@@ -4410,7 +4424,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    perks: string;
+                    perks?: string;
+                    icon?: components["schemas"]["PlanIcon"];
                 };
             };
         };
@@ -4651,7 +4666,10 @@ export interface operations {
     rejectPurchase: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Unique per logical write; retries reuse it (§7) */
+                "idempotency-key"?: string;
+            };
             path: {
                 /** @description Opaque identifier */
                 id: string;
@@ -4732,7 +4750,10 @@ export interface operations {
     verifyPurchase: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Unique per logical write; retries reuse it (§7) */
+                "idempotency-key"?: string;
+            };
             path: {
                 /** @description Opaque identifier */
                 id: string;
@@ -4871,7 +4892,10 @@ export interface operations {
     confirmAndCheckIn: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Unique per logical write; retries reuse it (§7) */
+                "idempotency-key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4960,7 +4984,10 @@ export interface operations {
     checkInExistingSession: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Unique per logical write; retries reuse it (§7) */
+                "idempotency-key"?: string;
+            };
             path: {
                 /** @description Opaque identifier */
                 id: string;
@@ -5328,7 +5355,10 @@ export interface operations {
     terminateSession: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Unique per logical write; retries reuse it (§7) */
+                "idempotency-key"?: string;
+            };
             path: {
                 /** @description Opaque identifier */
                 id: string;
@@ -5467,7 +5497,10 @@ export interface operations {
     createDeskSale: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Unique per logical write; retries reuse it (§7) */
+                "idempotency-key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -5585,7 +5618,10 @@ export interface operations {
     runReceiptCleanup: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Unique per logical write; retries reuse it (§7) */
+                "idempotency-key"?: string;
+            };
             path?: never;
             cookie?: never;
         };

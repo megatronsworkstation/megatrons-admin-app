@@ -285,7 +285,7 @@ function visit(s: Session) {
 function verifyOrder(p: Purchase, reviewedReceiptId: string | undefined, verifiedPaymentReference: string, destinationId = 'primary') {
   const order = orderOf(p);
   if (order.some((o) => o.status !== 'PENDING_VERIFICATION')) fail('INVALID_STATE', 'Purchase is not awaiting review.');
-  if (!p.latestReceipt || (reviewedReceiptId && reviewedReceiptId !== p.latestReceipt.id)) fail('RECEIPT_CHANGED', 'Receipt changed since review.');
+  if (reviewedReceiptId && p.latestReceipt && reviewedReceiptId !== p.latestReceipt.id) fail('RECEIPT_CHANGED', 'Receipt changed since review.');
   const used = db.purchases.find(
     (o) => db.reviews.get(o.id)?.verifiedPaymentReference === verifiedPaymentReference && o.paymentReference !== p.paymentReference,
   );
@@ -297,7 +297,7 @@ function verifyOrder(p: Purchase, reviewedReceiptId: string | undefined, verifie
     db.reviews.set(o.id, {
       reviewedBy: db.staff,
       reviewedAt: now,
-      reviewedReceiptId: p.latestReceipt.id,
+      reviewedReceiptId: p.latestReceipt?.id ?? null,
       reason: null,
       verifiedPaymentReference,
       verifiedPaymentDestinationId: destinationId,
@@ -391,6 +391,9 @@ export function createHandlers(scenario: Scenario) {
           lastVerifiedPurchaseAt: null,
           hasActiveSession: false,
           pendingEmailChange: null,
+          sessionsCount: 0,
+          totalSpendKobo: 0,
+          lastVisitAt: null,
           createdAt: iso(Date.now()),
         };
         db.users.push(u);
