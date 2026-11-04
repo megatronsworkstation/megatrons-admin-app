@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Megatron Workstation Staff Admin Dashboard",
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -p 3001",
     "dev:mock": "NEXT_PUBLIC_API_MOCKS=1 next dev -p 3100",
     "build": "next build",
     "start": "next start",

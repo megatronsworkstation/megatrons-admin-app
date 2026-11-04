@@ -14,6 +14,7 @@ export const ADMIN_EVENTS = [
   'CHECK_IN_RECORDED',
   'SESSION_TERMINATED',
   'SESSION_EXPIRED',
+  'CUSTOMER_PING',
 ] as const;
 
 export type AdminEventType = (typeof ADMIN_EVENTS)[number];

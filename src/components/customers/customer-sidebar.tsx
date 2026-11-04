@@ -3,10 +3,10 @@
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import {
+  ArrowLeft,
   Ban,
   CircleCheck,
   Copy,
-  LayoutPanelLeft,
   LogIn,
   MessageCircle,
   Pencil,
@@ -45,7 +45,7 @@ type Session = Schemas['AdminSession'];
 type Purchase = Schemas['AdminPurchase'];
 type CheckIn = Schemas['CheckIn'];
 
-const TABS = ['overview', 'passes', 'visits', 'payments'] as const;
+const TABS = ['sessions', 'payments'] as const;
 
 function visitsIn(s: Session) {
   if (s.progress.kind === 'HOURLY' || s.progress.kind === 'SINGLE_DAY') return 1;
@@ -111,21 +111,20 @@ function ManagerActions({ customer }: { customer: Customer }) {
   };
 
   return (
-    <div className="space-y-2">
-      <SectionLabel>Manager actions</SectionLabel>
-      <div className="flex flex-wrap gap-2">
+    <div className="w-full">
+      <div className="flex flex-wrap items-center gap-2">
         {customer.status === 'ACTIVE' ? (
-          <Button variant="danger-soft" size="sm" icon={Ban} onPress={() => setDialog('suspend')}>
+          <Button variant="danger-soft" size="sm" icon={Ban} onPress={() => setDialog('suspend')} className="flex-1">
             Suspend account…
           </Button>
         ) : null}
         {customer.status === 'SUSPENDED' || customer.status === 'DEACTIVATED' ? (
-          <Button size="sm" icon={RotateCcw} onPress={() => setDialog('reactivate')}>
+          <Button size="sm" icon={RotateCcw} onPress={() => setDialog('reactivate')} className="flex-1">
             Reactivate…
           </Button>
         ) : null}
         {customer.status !== 'DEACTIVATED' ? (
-          <Button variant="ghost" size="sm" icon={UserX} onPress={() => setDialog('deactivate')}>
+          <Button variant="ghost" size="sm" icon={UserX} onPress={() => setDialog('deactivate')} className="flex-1">
             Deactivate…
           </Button>
         ) : null}
@@ -219,7 +218,7 @@ export function CustomerProfilePanel({ customerId, onClose }: { customerId: stri
   const router = useRouter();
   const [, setDeskCustomer] = useCustomerParam();
   const [, setSell] = useSellParam();
-  const [tab, setTab] = useQueryState('tab', parseAsStringLiteral(TABS).withDefault('overview'));
+  const [tab, setTab] = useQueryState('tab', parseAsStringLiteral(TABS).withDefault('sessions'));
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -252,18 +251,7 @@ export function CustomerProfilePanel({ customerId, onClose }: { customerId: stri
     return [...map.values()].sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime());
   }, [active.data, sessions.data]);
 
-  const details = useQueries({
-    queries: allSessions.slice(0, 10).map((s) => $api.queryOptions('get', '/v1/admin/sessions/{id}', { params: { path: { id: s.id } } })),
-  });
-  const detailsLoading = details.some((d) => d.isPending);
-  const visits = useMemo(() => {
-    const list: (CheckIn & { plan: string })[] = [];
-    for (const d of details) for (const c of d.data?.checkIns ?? []) list.push({ ...c, plan: d.data!.plan.title });
-    return list.sort((a, b) => new Date(b.checkedInAt).getTime() - new Date(a.checkedInAt).getTime());
-  }, [details]);
-
   const verifiedSpend = (purchases.data?.items ?? []).filter((p) => p.status === 'VERIFIED').reduce((sum, p) => sum + p.expectedAmountKobo, 0);
-  const visitCount = allSessions.reduce((n, s) => n + visitsIn(s), 0);
   const moreSessions = !!sessions.data?.nextCursor;
   const morePurchases = !!purchases.data?.nextCursor;
   const current = allSessions.find((s) => s.effectiveStatus === 'ACTIVE');
@@ -272,48 +260,87 @@ export function CustomerProfilePanel({ customerId, onClose }: { customerId: stri
   const name = c ? (c.name ?? c.email) : '';
   const whatsapp = c?.phone ? `https://wa.me/${c.phone.replace(/\D/g, '').replace(/^0/, '234')}` : null;
 
+  const firstSession = allSessions.length > 0 ? allSessions[allSessions.length - 1] : null;
+  const lastSession = allSessions.length > 0 ? allSessions[0] : null;
+
+  const firstSessionDateStr = firstSession
+    ? format(wat(firstSession.startedAt), 'dd MMMM yy')
+    : c
+      ? format(wat(c.createdAt), 'dd MMMM yy')
+      : '—';
+  const visitCountStr = `${allSessions.length} ${allSessions.length === 1 ? 'session' : 'sessions'}`;
+  const lastSessionDateStr = lastSession
+    ? format(wat(lastSession.startedAt), 'dd MMMM yy')
+    : '—';
+
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col outline-none">
       {/* Header */}
-      <header className="border-b border-line px-5 py-3.5">
-        {/* Top action row: Cancel / close button on the right */}
-        <div className="flex items-center justify-end gap-2 pb-1.5">
-          {c ? (
-            <Button size="sm" variant="ghost" icon={Pencil} onPress={() => setEditing(true)}>
-              Edit
-            </Button>
-          ) : null}
-          <IconButton icon={X} label="Close customer profile" onPress={onClose} />
+      <header className="relative bg-surface">
+        <div className="flex items-start justify-between gap-3 p-5 pb-3">
+          {/* Left & Center: Stacks on same row and height */}
+          <div className="flex items-stretch gap-3.5 min-w-0 flex-1">
+            {/* Stack 1: Back Arrow button above Avatar */}
+            <div className="flex flex-col items-center justify-between shrink-0">
+              <IconButton
+                icon={ArrowLeft}
+                label="Close customer profile"
+                size="sm"
+                onPress={onClose}
+                className="-ml-1 size-7 text-fg-3 hover:text-fg"
+              />
+              <Avatar name={name} size="lg" highlight />
+            </div>
+
+            {/* Stack 2: Name, Phone Number, then Email */}
+            <div className="flex flex-col justify-center min-w-0 flex-1 py-0.5">
+              {c ? (
+                <>
+                  <h2 className="truncate font-display text-[17px] font-semibold text-fg leading-tight">
+                    {name}
+                  </h2>
+                  <p className="truncate text-xs text-fg-2 mt-1">
+                    {c.phone ? displayPhone(c.phone) : 'No phone'}
+                  </p>
+                  <p className="truncate text-xs text-fg-3 mt-0.5">
+                    {c.email}
+                  </p>
+                </>
+              ) : (
+                <div className="space-y-1.5">
+                  <Skeleton className="h-5 w-36" />
+                  <Skeleton className="h-3.5 w-28" />
+                  <Skeleton className="h-3 w-44" />
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Right Column: Total spent (~28% of horizontal space) */}
+          <div className="w-[28%] min-w-[100px] flex flex-col items-end justify-center self-stretch text-right shrink-0">
+            <span className="font-mono font-bold tracking-tight tabular-nums leading-none text-2xl sm:text-[24px] text-fg">
+              {naira(verifiedSpend)}
+            </span>
+            <span className="text-[11px] font-semibold text-fg-3 uppercase tracking-wider mt-1">
+              spent
+            </span>
+          </div>
         </div>
 
-        {/* Customer details row directly below */}
-        <div className="flex items-center gap-3 pt-0.5">
-          <Avatar name={name} size="md" highlight className="size-12 shrink-0 text-base" />
-          <div className="min-w-0 flex-1">
-            {c ? (
-              <>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="truncate font-display text-[20px] font-semibold tracking-tight">{name}</h2>
-                  {c.status !== 'ACTIVE' ? (
-                    <Chip tone="danger">{c.status === 'SUSPENDED' ? 'Suspended' : 'Deactivated'}</Chip>
-                  ) : current ? (
-                    <Chip tone="success">Pass active</Chip>
-                  ) : null}
-                </div>
-                <p className="truncate text-xs text-fg-3">
-                  {displayPhone(c.phone)} · {c.email}
-                </p>
-                <p className="mt-0.5 text-[11px] text-fg-3">
-                  Customer since {format(wat(c.createdAt), 'MMMM yyyy')}
-                </p>
-              </>
-            ) : (
-              <>
-                <Skeleton className="h-6 w-44" />
-                <Skeleton className="mt-1.5 h-3.5 w-60" />
-              </>
-            )}
-          </div>
+        {/* Regular divider (no progress bar) */}
+        <div className="h-px w-full bg-line" />
+
+        {/* Section just after divider: Date joined - first session (DD MMMM YY), visit count (sessions had), last visit - last session (DD MMMM YY) */}
+        <div className="flex items-center justify-between px-5 py-2 text-xs border-b border-line bg-surface-2/30">
+          <span className="font-mono text-[11px] text-fg-2 shrink-0">
+            {firstSessionDateStr}
+          </span>
+          <span className="font-medium text-xs text-fg truncate px-2 text-center flex-1">
+            {visitCountStr}
+          </span>
+          <span className="font-mono text-[11px] text-fg-2 shrink-0">
+            {lastSessionDateStr}
+          </span>
         </div>
       </header>
 
@@ -323,167 +350,113 @@ export function CustomerProfilePanel({ customerId, onClose }: { customerId: stri
         </div>
       ) : null}
 
-      {customer.isError ? (
-        <div className="p-6">
-          <Notice tone="danger" icon={TriangleAlert} title="Couldn't load customer details">
-            {describeError(customer.error)}
-          </Notice>
-        </div>
-      ) : (
-        <Tabs
-          selectedKey={tab}
-          onSelectionChange={(k) => setTab(k === 'overview' ? null : (String(k) as (typeof TABS)[number]))}
-          className="flex min-h-0 flex-1 flex-col"
-        >
-          <div className="border-b border-line px-5 pt-2">
-            <TabList aria-label="Customer sections" className="flex gap-1 overflow-x-auto pb-2">
-              <Tab id="overview" className={tabClass}>Overview</Tab>
-              <Tab id="passes" className={tabClass}>Passes</Tab>
-              <Tab id="visits" className={tabClass}>Visits</Tab>
-              <Tab id="payments" className={tabClass}>Payments</Tab>
-            </TabList>
+      {/* Body: Action Buttons, then Tabs */}
+      <div className="flex min-h-0 flex-1 flex-col">
+        {/* Action buttons immediately after divider row */}
+        {c ? (
+          <div className="flex items-center gap-2 p-5 pb-3">
+            <Button
+              variant="primary"
+              size="sm"
+              icon={Plus}
+              onPress={() => setSell(true)}
+              className="flex-1"
+            >
+              + Sell pass
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={Pencil}
+              onPress={() => setEditing(true)}
+              className="flex-1"
+            >
+              Edit
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={MessageCircle}
+              isDisabled={!c.phone}
+              onPress={() => {
+                if (whatsapp) window.open(whatsapp, '_blank', 'noopener');
+              }}
+              className="flex-1"
+            >
+              Message
+            </Button>
           </div>
+        ) : null}
 
-          <div className="flex-1 overflow-y-auto px-5 py-5 overscroll-contain">
-            <TabPanel id="overview" className="space-y-5 outline-none">
-              <div className="flex gap-2.5">
-                <Stat label={moreSessions ? 'Visits (recent)' : 'Visits'} value={String(visitCount)} loading={sessions.isPending || active.isPending} />
-                <Stat label={morePurchases ? 'Spent (recent)' : 'Spent'} value={naira(verifiedSpend)} loading={purchases.isPending} />
-                <Stat label="Last visit" value={visits[0] ? day(visits[0].checkedInAt) : (c?.lastVisitAt ? day(c.lastVisitAt) : '—')} loading={detailsLoading && allSessions.length > 0} />
-              </div>
+        {/* Tabs: Switch between Sessions and Payments */}
+        {customer.isError ? (
+          <div className="p-6">
+            <Notice tone="danger" icon={TriangleAlert} title="Couldn't load customer details">
+              {describeError(customer.error)}
+            </Notice>
+          </div>
+        ) : (
+          <Tabs
+            selectedKey={tab}
+            onSelectionChange={(k) => setTab(k === 'sessions' ? null : (String(k) as (typeof TABS)[number]))}
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            <div className="border-b border-line px-5">
+              <TabList aria-label="Customer sections" className="flex gap-1 pb-2">
+                <Tab id="sessions" className={tabClass}>Sessions</Tab>
+                <Tab id="payments" className={tabClass}>Payments</Tab>
+              </TabList>
+            </div>
 
-              {current ? (
-                <Notice tone="success" icon={CircleCheck} title={`${current.plan.title} · ${current.progress.displayText}`}>
-                  Started {dayTime(current.startedAt)}.
-                  {current.progress.attendingToday ? ' In today.' : ''}
-                </Notice>
-              ) : null}
-
-              {c ? (
-                <div className="space-y-2">
-                  <SectionLabel>Contact</SectionLabel>
-                  <DetailRows>
-                    <DetailRow label="Phone" action={c.phone ? <CopyButton value={c.phone} label="Phone" /> : undefined}>
-                      {displayPhone(c.phone)}
-                    </DetailRow>
-                    <DetailRow label="Email" action={<CopyButton value={c.email} label="Email" />}>
-                      {c.email}
-                      {c.emailVerifiedAt ? null : <span className="text-fg-3"> · not verified</span>}
-                    </DetailRow>
-                    {c.pendingEmailChange ? <DetailRow label="Changing to">{c.pendingEmailChange}</DetailRow> : null}
-                    {c.status !== 'ACTIVE' && c.suspensionReason ? <DetailRow label="Reason">“{c.suspensionReason}”</DetailRow> : null}
-                  </DetailRows>
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <Button size="sm" variant="primary" icon={Plus} onPress={() => setSell(true)}>
-                      Sell a pass
-                    </Button>
-                    {whatsapp ? (
-                      <Button size="sm" icon={MessageCircle} onPress={() => window.open(whatsapp, '_blank', 'noopener')}>
-                        WhatsApp
-                      </Button>
-                    ) : null}
-                    <Button
-                      size="sm"
-                      icon={LayoutPanelLeft}
-                      onPress={() => {
-                        router.push('/desk');
-                        setDeskCustomer(customerId);
-                      }}
-                    >
-                      Open desk view
-                    </Button>
+            <div className="flex-1 overflow-y-auto px-5 py-4 overscroll-contain">
+              <TabPanel id="sessions" className="space-y-3 outline-none">
+                {sessions.isPending || active.isPending ? (
+                  <ListCard><SkeletonRows rows={3} /></ListCard>
+                ) : allSessions.length ? (
+                  <div className="space-y-3">
+                    <ListCard>
+                      {allSessions.map((s) => (
+                        <PassRow key={s.id} s={s} />
+                      ))}
+                    </ListCard>
+                    {moreSessions ? <p className="text-xs text-fg-3">Showing the {allSessions.length} most recent passes.</p> : null}
                   </div>
-                </div>
-              ) : (
-                <Skeleton className="h-28 w-full" />
-              )}
-
-              <div className="space-y-2">
-                <SectionLabel>Recent visits</SectionLabel>
-                {detailsLoading && allSessions.length ? (
-                  <Skeleton className="h-24 w-full" />
-                ) : visits.length ? (
-                  <ol className="divide-y divide-line rounded-[14px] border border-line bg-surface px-3">
-                    {visits.slice(0, 5).map((v) => (
-                      <li key={v.id} className="flex items-center gap-2.5 py-2">
-                        <span className="size-1.5 rounded-full bg-fg-3" />
-                        <span className="w-36 text-[13px] font-medium">{dayTime(v.checkedInAt)}</span>
-                        <span className="min-w-0 flex-1 truncate text-[13px] text-fg-2">{v.plan}</span>
-                      </li>
-                    ))}
-                  </ol>
                 ) : (
-                  <p className="text-[13px] text-fg-3">No visits yet.</p>
+                  <ListCard>
+                    <EmptyState icon={LogIn} title="No sessions yet">Passes appear here once they check in.</EmptyState>
+                  </ListCard>
                 )}
-              </div>
+              </TabPanel>
 
-              {c ? <ManagerActions customer={c} /> : null}
-            </TabPanel>
-
-            <TabPanel id="passes" className="space-y-3 outline-none">
-              {sessions.isPending || active.isPending ? (
-                <ListCard><SkeletonRows rows={3} /></ListCard>
-              ) : allSessions.length ? (
-                <div className="space-y-3">
+              <TabPanel id="payments" className="space-y-3 outline-none">
+                {purchases.isPending ? (
+                  <ListCard><SkeletonRows rows={3} /></ListCard>
+                ) : purchases.data?.items.length ? (
+                  <div className="space-y-3">
+                    <ListCard>
+                      {purchases.data.items.map((p) => (
+                        <PurchaseRow key={p.id} p={p} />
+                      ))}
+                    </ListCard>
+                    {morePurchases ? <p className="text-xs text-fg-3">Showing the {purchases.data.items.length} most recent orders.</p> : null}
+                  </div>
+                ) : (
                   <ListCard>
-                    {allSessions.map((s) => (
-                      <PassRow key={s.id} s={s} />
-                    ))}
+                    <EmptyState icon={Receipt} title="No payments yet">Orders from the app and the desk appear here.</EmptyState>
                   </ListCard>
-                  {moreSessions ? <p className="text-xs text-fg-3">Showing the {allSessions.length} most recent passes.</p> : null}
-                </div>
-              ) : (
-                <ListCard>
-                  <EmptyState icon={LogIn} title="No passes started yet">Passes appear here once they check in for the first time.</EmptyState>
-                </ListCard>
-              )}
-            </TabPanel>
+                )}
+              </TabPanel>
+            </div>
+          </Tabs>
+        )}
+      </div>
 
-            <TabPanel id="visits" className="space-y-3 outline-none">
-              {detailsLoading && allSessions.length ? (
-                <ListCard><SkeletonRows rows={4} /></ListCard>
-              ) : visits.length ? (
-                <div className="space-y-3">
-                  <ListCard>
-                    {visits.map((v) => (
-                      <div key={v.id} className="flex items-center gap-3 px-3.5 py-3">
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold">{dayTime(v.checkedInAt)}</p>
-                          <p className="truncate text-xs text-fg-3">{v.plan}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </ListCard>
-                  {allSessions.length > 10 ? <p className="text-xs text-fg-3">Visits from the 10 most recent passes.</p> : null}
-                </div>
-              ) : (
-                <ListCard>
-                  <EmptyState icon={LogIn} title="No visits yet">Every check-in is listed here.</EmptyState>
-                </ListCard>
-              )}
-            </TabPanel>
-
-            <TabPanel id="payments" className="space-y-3 outline-none">
-              {purchases.isPending ? (
-                <ListCard><SkeletonRows rows={3} /></ListCard>
-              ) : purchases.data?.items.length ? (
-                <div className="space-y-3">
-                  <ListCard>
-                    {purchases.data.items.map((p) => (
-                      <PurchaseRow key={p.id} p={p} />
-                    ))}
-                  </ListCard>
-                  {morePurchases ? <p className="text-xs text-fg-3">Showing the {purchases.data.items.length} most recent orders.</p> : null}
-                </div>
-              ) : (
-                <ListCard>
-                  <EmptyState icon={Receipt} title="No payments yet">Orders from the app and the desk appear here.</EmptyState>
-                </ListCard>
-              )}
-            </TabPanel>
-          </div>
-        </Tabs>
-      )}
+      {/* Footer: Manager actions pinned at bottom */}
+      {c ? (
+        <footer className="border-t border-line bg-surface p-4 shrink-0">
+          <ManagerActions customer={c} />
+        </footer>
+      ) : null}
 
       {c && editing ? <EditCustomerDialog customer={c} isOpen onOpenChange={setEditing} /> : null}
     </div>

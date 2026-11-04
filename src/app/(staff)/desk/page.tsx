@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Ellipsis, LogOut, MessageCircle, RefreshCw, Search, Timer, TriangleAlert, UserPlus, UserRound, Users, X } from 'lucide-react';
+import { Check, LogOut, RefreshCw, Search, Timer, TriangleAlert, UserPlus, Users, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button as AriaButton, Input, SearchField, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 import { toast } from 'sonner';
@@ -8,9 +8,8 @@ import { ENDING_SOON_MS, type FloorEntry } from '@/components/desk/floor';
 import { useFloor } from '@/components/desk/use-floor';
 import { actionsClass } from '@/components/ui/actions';
 import { Button, IconButton } from '@/components/ui/button';
-import { Chip, Count } from '@/components/ui/chip';
+import { Count } from '@/components/ui/chip';
 import { inputClass } from '@/components/ui/field';
-import { ActionItem, ActionMenu } from '@/components/ui/menu';
 import { EmptyState, Notice, Skeleton } from '@/components/ui/misc';
 import { ResponsiveDialog } from '@/components/ui/overlay';
 import { notifyDone, notifyError, useStaffActions } from '@/lib/actions';
@@ -39,12 +38,20 @@ function whatsapp(phone: string | null | undefined, text: string) {
   window.open(`https://wa.me/${phone.replace(/\D/g, '').replace(/^0/, '234')}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
 }
 
-/** h:mm:ss, as the original desk showed it. */
+/** HH:MM format (e.g. 01:45). */
 function clock(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
-  return `${h}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+function getReference(row: Row): string {
+  if (row.tab === 'pending') {
+    if ('purchase' in row) return row.purchase.paymentReference;
+    if ('visit' in row) return row.visit.paymentReference ?? '';
+  }
+  return row.entry.session?.paymentReference ?? row.entry.checkIn.paymentReference ?? '';
 }
 
 /** Toasts once when an hourly pass gets close to ending, and again when it ends. */
@@ -85,12 +92,20 @@ function HourlyTimer({ endsAt }: { endsAt: string }) {
   );
 }
 
+function DaysLeft({ left, total }: { left: number; total: number }) {
+  return (
+    <span className="text-sm font-semibold tabular-nums text-fg">
+      {left}/{total} days
+    </span>
+  );
+}
+
 function Usage({ row }: { row: Row }) {
   if (row.tab === 'active') {
     const { entry } = row;
     if (entry.hourly) return <HourlyTimer endsAt={entry.session?.currentAccessEndsAt ?? entry.checkIn.accessEndsAt} />;
     const p = entry.session?.progress;
-    return <DaysLeft left={p?.daysRemaining ?? 0} total={p?.daysTotal ?? row.plan.durationValue} today />;
+    return <DaysLeft left={p?.daysRemaining ?? 0} total={p?.daysTotal ?? row.plan.durationValue} />;
   }
   if ('visit' in row) {
     const p = row.visit.progress;
@@ -106,25 +121,9 @@ function Usage({ row }: { row: Row }) {
   );
 }
 
-function DaysLeft({ left, total, today }: { left: number; total: number; today?: boolean }) {
-  if (today && left === 0) return <Chip tone="info">Last day</Chip>;
-  return (
-    <span className="text-sm">
-      <span className="font-semibold tabular-nums">
-        {left} / {total}
-      </span>{' '}
-      <span className="text-xs text-fg-3">days left</span>
-    </span>
-  );
-}
-
-function Status({ row }: { row: Row }) {
-  if (row.tab === 'pending') return <Chip tone="warning">{'visit' in row ? 'Visit today' : 'Pending'}</Chip>;
-  return row.entry.ended ? <Chip tone="danger">Time up</Chip> : <Chip tone="success">Active</Chip>;
-}
-
 export default function DeskPage() {
-  const [, setCustomer] = useCustomerParam();
+  const [customerParam, setCustomer] = useCustomerParam();
+  const isSidebarOpen = Boolean(customerParam);
   const [, setWalkIn] = useSellParam();
   const [tab, setTab] = useState<'active' | 'pending'>('active');
   const [query, setQuery] = useState('');
@@ -151,13 +150,16 @@ export default function DeskPage() {
   }, [floor, pending.pending, active.data]);
 
   const term = query.trim().toLowerCase();
-  const shown = rows[tab].filter(
-    (r) =>
-      !term ||
+  const shown = rows[tab].filter((r) => {
+    if (!term) return true;
+    const ref = getReference(r).toLowerCase();
+    return (
       name(r.customer).toLowerCase().includes(term) ||
       (r.customer.phone ?? '').replace(/\D/g, '').includes(term.replace(/\D/g, '') || '\u0000') ||
-      r.plan.title.toLowerCase().includes(term),
-  );
+      r.plan.title.toLowerCase().includes(term) ||
+      ref.includes(term)
+    );
+  });
   const loading = tab === 'active' ? floorPending : pending.isPending || active.isPending;
   const failed = tab === 'active' ? active.isError : pending.isError || active.isError;
   const refreshing = active.isFetching || pending.isFetching;
@@ -266,9 +268,9 @@ export default function DeskPage() {
         </ToggleButtonGroup>
 
         <div className="flex items-center gap-2">
-          <SearchField aria-label="Search customer, phone or plan" value={query} onChange={setQuery} className="relative flex-1 sm:w-72 sm:flex-none">
+          <SearchField aria-label="Search customer, phone, plan or reference" value={query} onChange={setQuery} className="relative flex-1 sm:w-72 sm:flex-none">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-3" aria-hidden />
-            <Input placeholder="Search customer, phone or plan..." className={cn(inputClass, 'h-9 pl-9 pr-8 touch:h-11 [&::-webkit-search-cancel-button]:hidden')} />
+            <Input placeholder="Search customer, plan or ref..." className={cn(inputClass, 'h-9 pl-9 pr-8 touch:h-11 [&::-webkit-search-cancel-button]:hidden')} />
             {query ? (
               <AriaButton aria-label="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-fg-3 outline-none data-hovered:text-fg">
                 <X className="size-4" aria-hidden />
@@ -307,26 +309,49 @@ export default function DeskPage() {
             <thead className="hidden border-b border-line bg-surface-2 md:table-header-group">
               <tr className="text-left text-[11px] font-semibold uppercase tracking-[0.05em] text-fg-3">
                 <th className="px-5 py-3 font-semibold">Customer</th>
+                <th className="px-5 py-3 font-semibold">Reference</th>
                 <th className="px-5 py-3 font-semibold">Plan</th>
-                <th className="px-5 py-3 font-semibold">Usage</th>
-                <th className="px-5 py-3 font-semibold">Status</th>
-                <th className="px-5 py-3 text-right font-semibold">Action</th>
+                {!isSidebarOpen && <th className="px-5 py-3 font-semibold transition-all duration-200">Usage</th>}
+                {!isSidebarOpen && <th className="px-5 py-3 text-right font-semibold transition-all duration-200">Action</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {shown.map((row) => {
                 const hourly = row.plan.durationUnit === 'HOURS';
+                const ref = getReference(row);
                 return (
-                  <tr key={row.key} className={cn('border-l-[3px]', hourly ? 'border-l-warning/50' : 'border-l-info/50')}>
+                  <tr
+                    key={row.key}
+                    onClick={() => setCustomer(row.customer.id)}
+                    className={cn(
+                      'cursor-pointer border-l-[3px] transition-colors hover:bg-surface-2/60',
+                      hourly ? 'border-l-warning/50' : 'border-l-info/50',
+                      customerParam === row.customer.id && 'bg-surface-2/80',
+                    )}
+                  >
                     <td className="py-3.5 pl-3 pr-2 md:px-5">
-                      <AriaButton onPress={() => setCustomer(row.customer.id)} className="cursor-default text-left outline-none data-focus-visible:underline data-hovered:underline">
-                        <span className="block text-[15px] font-semibold">{name(row.customer)}</span>
-                      </AriaButton>
+                      <span className="block text-[15px] font-semibold">{name(row.customer)}</span>
                       <span className="block text-[13px] text-fg-3">{row.customer.phone ?? 'No phone provided'}</span>
-                      <span className="mt-1 flex items-center gap-1.5 text-[13px] text-fg-2 md:hidden">
-                        <PlanIcon plan={row.plan} className="size-3.5" />
-                        {row.plan.title}
-                      </span>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 md:hidden">
+                        <span className="flex items-center gap-1 text-[13px] text-fg-2">
+                          <PlanIcon plan={row.plan} className="size-3.5" />
+                          {row.plan.title}
+                        </span>
+                        {ref ? (
+                          <span className="rounded border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-fg-2">
+                            {ref}
+                          </span>
+                        ) : null}
+                      </div>
+                    </td>
+                    <td className="hidden px-5 py-3.5 md:table-cell">
+                      {ref ? (
+                        <span className="inline-block rounded-md border border-line bg-surface-2 px-2 py-1 font-mono text-xs text-fg-2">
+                          {ref}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-fg-3">—</span>
+                      )}
                     </td>
                     <td className="hidden px-5 py-3.5 md:table-cell">
                       <span className="flex items-center gap-1.5 font-medium">
@@ -335,41 +360,39 @@ export default function DeskPage() {
                       </span>
                       <span className="block text-xs text-fg-3">{hourly ? 'Hourly' : 'Counts visit days'}</span>
                     </td>
-                    <td className="px-2 py-3.5 md:px-5">
-                      <Usage row={row} />
-                    </td>
-                    <td className="hidden px-5 py-3.5 md:table-cell">
-                      <Status row={row} />
-                    </td>
-                    <td className="py-3.5 pl-1 pr-3 md:px-5">
-                      <div className="flex items-center justify-end gap-1.5">
-                        {row.tab === 'pending' ? (
-                          <Button size="sm" variant="primary" icon={Check} isPending={busy === row.key} onPress={() => checkIn(row)} className="touch:h-11">
-                            Check In
-                          </Button>
-                        ) : row.entry.hourly && !row.entry.ended ? (
-                          <Button size="sm" variant="danger-soft" icon={LogOut} onPress={() => setCheckingOut(row)} className="touch:h-11">
-                            Check Out
-                          </Button>
-                        ) : null}
-                        {/* On phones, tapping the name opens the customer instead. */}
-                        <span className="max-md:hidden">
-                        <ActionMenu label={`More for ${name(row.customer)}`} trigger={<IconButton icon={Ellipsis} label="More actions" size="sm" />}>
-                          <ActionItem id="open" icon={UserRound} onAction={() => setCustomer(row.customer.id)}>
-                            Open customer
-                          </ActionItem>
-                          <ActionItem
-                            id="message"
-                            icon={MessageCircle}
-                            isDisabled={!row.customer.phone}
-                            onAction={() => whatsapp(row.customer.phone, `Hi ${firstName(row.customer.name)}, a quick note from Megatron's Workstation.`)}
-                          >
-                            Message on WhatsApp
-                          </ActionItem>
-                        </ActionMenu>
-                        </span>
-                      </div>
-                    </td>
+                    {!isSidebarOpen && (
+                      <td className="px-2 py-3.5 md:px-5 transition-all duration-200">
+                        <Usage row={row} />
+                      </td>
+                    )}
+                    {!isSidebarOpen && (
+                      <td className="py-3.5 pl-1 pr-3 md:px-5 transition-all duration-200">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {row.tab === 'pending' ? (
+                            <Button
+                              size="sm"
+                              variant="primary"
+                              icon={Check}
+                              isPending={busy === row.key}
+                              onPress={() => checkIn(row)}
+                              onClick={(e) => e.stopPropagation()}
+                              aria-label={`Check in ${name(row.customer)}`}
+                              className="size-8 min-w-8 p-0 touch:size-11"
+                            />
+                          ) : row.entry.hourly && !row.entry.ended ? (
+                            <Button
+                              size="sm"
+                              variant="danger-soft"
+                              icon={LogOut}
+                              onPress={() => setCheckingOut(row)}
+                              onClick={(e) => e.stopPropagation()}
+                              aria-label={`Check out ${name(row.customer)}`}
+                              className="size-8 min-w-8 p-0 touch:size-11"
+                            />
+                          ) : null}
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 );
               })}

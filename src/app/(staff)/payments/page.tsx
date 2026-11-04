@@ -1,22 +1,24 @@
 'use client';
 
-import { CircleCheck, CircleX, Clock4, Copy, Download, Eye, FilterX, Hourglass, RefreshCw, Search, X, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, CircleCheck, CircleX, Clock4, Copy, Download, Eye, FilterX, Hourglass, Loader2, LogIn, MessageCircle, RefreshCw, Search, ShoppingBag, UserCheck, X, type LucideIcon } from 'lucide-react';
 import { parseAsString, parseAsStringLiteral, useQueryState } from 'nuqs';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { Button as AriaButton, Input, SearchField } from 'react-aria-components';
+import { toast } from 'sonner';
+import { format } from 'date-fns';
+import { Avatar } from '@/components/ui/avatar';
 import { useCheckLater } from '@/components/payments/check-later';
-import { PaymentReview } from '@/components/payments/payment-review';
-import { ReceiptViewer } from '@/components/payments/receipt-viewer';
 import { Button, IconButton } from '@/components/ui/button';
 import { Chip, type Tone } from '@/components/ui/chip';
 import { inputClass } from '@/components/ui/field';
-import { DetailRow, DetailRows, EmptyState, Notice, SkeletonRows } from '@/components/ui/misc';
+import { EmptyState, Notice, SkeletonRows } from '@/components/ui/misc';
 import { ResponsiveDialog } from '@/components/ui/overlay';
 import { Select } from '@/components/ui/select';
 import { ALL_TIME, inRange, Timeframe, type Range } from '@/components/ui/timeframe';
 import { $api } from '@/lib/api/client';
-import { dayTime, naira, time } from '@/lib/format';
+import { dayTime, displayPhone, firstName, maskPhone, naira, time, wat } from '@/lib/format';
+import { receiptNumber } from '@/lib/receipts/format';
 import { useMediaQuery } from '@/lib/device';
 import { groupOrders, type Order } from '@/lib/queries';
 import { notifyDone, notifyError, useStaffActions } from '@/lib/actions';
@@ -61,14 +63,155 @@ function exportCsv(orders: Order[]) {
   URL.revokeObjectURL(url);
 }
 
-/** Payment history detail view. */
-function OrderSummary({ order, onVerified }: { order: Order; onVerified?: () => void }) {
+function OrderTimeline({ order }: { order: Order }) {
   const p = order.purchases[0];
-  const status = STATUS_CHIP[order.status];
-  const actions = useStaffActions();
+  const sessionQuery = $api.useQuery(
+    'get',
+    '/v1/admin/sessions/{id}',
+    { params: { path: { id: p.usageSessionId ?? '' } } },
+    { enabled: !!p.usageSessionId },
+  );
+
+  const isVerified = order.status === 'VERIFIED';
+  const isPending = order.status === 'PENDING_VERIFICATION';
+  const isRejected = order.status === 'REJECTED';
+  const isCheckedIn = !!p.usageSessionId;
+
+  const checkedInTime = sessionQuery.data?.startedAt;
+
+  const steps = [
+    {
+      id: 'ordered',
+      label: 'Ordered',
+      status: 'done' as const,
+      time: dayTime(order.createdAt),
+      subtext: `Ref: ${order.reference}`,
+      icon: ShoppingBag,
+    },
+    {
+      id: 'verified',
+      label: 'Verified',
+      status: isVerified ? ('done' as const) : isPending ? ('current' as const) : isRejected ? ('error' as const) : ('upcoming' as const),
+      time: p.reviewedAt ? dayTime(p.reviewedAt) : isVerified ? 'Automated (Nomba)' : null,
+      subtext: isVerified ? 'Payment confirmed' : isPending ? 'Awaiting bank confirmation' : isRejected ? 'Payment rejected' : 'Pending transfer',
+      icon: isVerified ? CircleCheck : isRejected ? CircleX : Clock4,
+    },
+    {
+      id: 'checked_in',
+      label: 'Checked in',
+      status: isCheckedIn ? ('done' as const) : isVerified ? ('current' as const) : ('upcoming' as const),
+      time: checkedInTime ? dayTime(checkedInTime) : null,
+      subtext: isCheckedIn ? 'Pass in use' : isVerified ? 'Ready for check-in at desk' : 'Pending verification',
+      icon: isCheckedIn ? UserCheck : LogIn,
+    },
+  ];
+
+  return (
+    <div className="rounded-xl border border-line bg-surface-2/60 p-4">
+      <div className="mb-3 flex items-center justify-between">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-3">
+          Order Timeline
+        </span>
+        <span className="font-mono text-xs font-semibold text-fg">
+          {naira(order.totalKobo)}
+        </span>
+      </div>
+
+      <div className="relative space-y-3.5">
+        {steps.map((step, idx) => (
+          <div key={step.id} className="relative flex items-start gap-3">
+            {idx < steps.length - 1 && (
+              <div
+                className={cn(
+                  'absolute left-3.5 top-6 bottom-0 w-0.5 -mb-3.5',
+                  step.status === 'done' ? 'bg-accent' : 'bg-line',
+                )}
+              />
+            )}
+            <div
+              className={cn(
+                'z-10 flex size-7 shrink-0 items-center justify-center rounded-full text-xs transition-colors',
+                step.status === 'done' && 'bg-accent text-on-accent',
+                step.status === 'current' && 'bg-accent/20 text-accent ring-2 ring-accent/30',
+                step.status === 'error' && 'bg-danger text-on-danger',
+                step.status === 'upcoming' && 'border border-line bg-surface-3 text-fg-3',
+              )}
+            >
+              <step.icon className="size-3.5" />
+            </div>
+            <div className="min-w-0 flex-1 pt-0.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-fg">{step.label}</span>
+                {step.time ? <span className="text-xs text-fg-2">{step.time}</span> : null}
+              </div>
+              <p className="mt-0.5 truncate text-xs text-fg-3">{step.subtext}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function PaymentDetailPanel({ order, onClose, onVerified }: { order: Order; onClose: () => void; onVerified?: () => void }) {
+  const p = order.purchases[0];
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [receiptNo, setReceiptNo] = useState<number | null>(p?.receiptNo ?? null);
+  const [loadError, setLoadError] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
+  const actions = useStaffActions();
+
+  useEffect(() => {
+    if (!p) return;
+    let live = true;
+    let url: string | null = null;
+    fetch(`/api/receipts/${encodeURIComponent(p.id)}`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error(String(res.status));
+        const noHeader = res.headers.get('X-Receipt-No');
+        const no = noHeader ? Number(noHeader) : p.receiptNo ?? null;
+        const blob = await res.blob();
+        if (!live) return;
+        const f = new File([blob], `${receiptNumber(no || 1)}.png`, { type: 'image/png' });
+        url = URL.createObjectURL(blob);
+        setReceiptNo(no);
+        setFile(f);
+        setPreview(url);
+      })
+      .catch(() => live && setLoadError(true));
+
+    return () => {
+      live = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [p]);
+
+  async function copyImage() {
+    if (!file) return;
+    setCopyError(null);
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': file })]);
+      setCopied(true);
+      toast.success('Receipt copied to clipboard');
+      setTimeout(() => setCopied(false), 3000);
+    } catch {
+      setCopyError("Couldn't copy directly to clipboard. Use Download instead.");
+    }
+  }
+
+  function download() {
+    if (!preview || !file) return;
+    const a = document.createElement('a');
+    a.href = preview;
+    a.download = file.name;
+    a.click();
+  }
 
   const handleManualVerify = async () => {
+    if (!p) return;
     setVerifying(true);
     try {
       await actions.verify.mutateAsync({
@@ -84,61 +227,183 @@ function OrderSummary({ order, onVerified }: { order: Order; onVerified?: () => 
     }
   };
 
+  const status = STATUS_CHIP[order.status];
+  const isVerified = order.status === 'VERIFIED';
+  const c = order.customer;
+  const custName = c.name ?? c.email;
+  const phone = c.phone;
+  const whatsappUrl = phone
+    ? `https://wa.me/${phone.replace(/\D/g, '').replace(/^0/, '234')}?text=${encodeURIComponent(`Hi ${firstName(c.name)}, regarding your Megatron's Workstation payment (${order.reference}).`)}`
+    : null;
+
   return (
-    <div className="space-y-4 overflow-y-auto p-5">
-      <div className="flex items-center gap-2">
-        {status ? <Chip tone={status.tone} icon={status.icon}>{status.label}</Chip> : null}
-        <span className="text-xs text-fg-3">Order {order.reference}</span>
-      </div>
-      {order.status === 'REJECTED' && p.rejectionReason ? (
-        <Notice tone="danger" icon={CircleX} title="Reason sent to the customer">
-          “{p.rejectionReason}”
-        </Notice>
-      ) : null}
-      {order.status === 'PENDING_VERIFICATION' ? (
-        <Notice tone="warning" icon={Clock4} title="Awaiting automated transfer verification">
-          Nomba automatically verifies the transaction and moves the order to the front desk pending list once confirmed.
-        </Notice>
-      ) : null}
-      <DetailRows>
-        <DetailRow label="Customer">{order.customer.name ? `${order.customer.name} (${order.customer.email})` : order.customer.email}</DetailRow>
-        {order.customer.phone ? <DetailRow label="Phone">{order.customer.phone}</DetailRow> : null}
-        <DetailRow label="Amount">{naira(order.totalKobo)}</DetailRow>
-        <DetailRow label="Plan">{order.purchases.map((x) => x.plan.title).join(', ')}</DetailRow>
-        <DetailRow label="Ordered">{dayTime(order.createdAt)}</DetailRow>
-        {order.reference ? <DetailRow label="Payment Reference">{order.reference}</DetailRow> : null}
-        {p.reviewedAt ? <DetailRow label="Verified">{dayTime(p.reviewedAt)}</DetailRow> : null}
-        {order.status === 'VERIFIED' ? <DetailRow label="Pass">{p.usageSessionId ? 'Started' : 'Ready for Check-in at Desk'}</DetailRow> : null}
-      </DetailRows>
-      {order.status === 'PENDING_VERIFICATION' && (
-        <div className="pt-2">
+    <div className="flex h-full min-h-0 flex-col">
+      {/* Header */}
+      <header className="relative bg-surface">
+        <div className="flex items-start justify-between gap-3 p-5 pb-3">
+          {/* Left & Center: Stacks on same row and height */}
+          <div className="flex items-stretch gap-3.5 min-w-0 flex-1">
+            {/* Stack 1: Back Arrow button above Avatar */}
+            <div className="flex flex-col items-center justify-between shrink-0">
+              <IconButton
+                icon={ArrowLeft}
+                label="Close review"
+                size="sm"
+                onPress={onClose}
+                className="-ml-1 size-7 text-fg-3 hover:text-fg"
+              />
+              <Avatar name={custName} size="lg" highlight />
+            </div>
+
+            {/* Stack 2: Name, Phone Number, then Email */}
+            <div className="flex flex-col justify-center min-w-0 flex-1 py-0.5">
+              <h2 className="truncate font-display text-[17px] font-semibold text-fg leading-tight">
+                {custName}
+              </h2>
+              <p className="truncate text-xs text-fg-2 mt-1">
+                {phone ? displayPhone(phone) : 'No phone'}
+              </p>
+              <p className="truncate text-xs text-fg-3 mt-0.5">
+                {c.email}
+              </p>
+            </div>
+          </div>
+
+          {/* Right Column: Stamp-like badge */}
+          <div className="w-[28%] min-w-[100px] flex flex-col items-end justify-center self-stretch text-right shrink-0">
+            {isVerified ? (
+              <div className="inline-flex items-center justify-center rounded-lg border-2 border-emerald-400 bg-emerald-500/15 px-3 py-1.5 font-mono text-xs font-black uppercase tracking-widest text-emerald-400 shadow-[0_0_15px_rgba(52,211,153,0.35)] -rotate-6 select-none">
+                VERIFIED
+              </div>
+            ) : order.status === 'REJECTED' ? (
+              <div className="inline-flex items-center justify-center rounded-lg border-2 border-danger bg-danger/15 px-3 py-1.5 font-mono text-xs font-black uppercase tracking-widest text-danger shadow-[0_0_12px_rgba(239,68,68,0.25)] -rotate-6 select-none">
+                REJECTED
+              </div>
+            ) : (
+              <div className="inline-flex items-center justify-center rounded-lg border-2 border-amber-400 bg-amber-500/15 px-3 py-1.5 font-mono text-xs font-black uppercase tracking-widest text-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.25)] -rotate-6 select-none">
+                PENDING
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Regular divider (no progress bar) */}
+        <div className="h-px w-full bg-line" />
+
+        {/* Details under divider: date and time ordered, payment reference, and MW-xxxxxx from left to right */}
+        <div className="flex items-center justify-between px-5 py-2 text-xs border-b border-line bg-surface-2/30">
+          <span className="font-mono text-[11px] text-fg-2 shrink-0">
+            {dayTime(order.submittedAt ?? order.createdAt)}
+          </span>
+          <span className="font-mono text-xs font-semibold text-fg truncate px-2 text-center flex-1">
+            {order.reference}
+          </span>
+          <span className="font-mono text-[11px] text-fg-2 shrink-0">
+            {receiptNo ? receiptNumber(receiptNo) : (p?.receiptNo ? receiptNumber(p.receiptNo) : 'MW-—')}
+          </span>
+        </div>
+      </header>
+
+      {/* Body: Action Buttons, then Receipt Display */}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {/* Action Buttons at the Top */}
+        <div className="flex items-center gap-2 p-5 pb-3">
           <Button
+            variant="primary"
             size="sm"
-            variant="secondary"
-            icon={CircleCheck}
-            isPending={verifying}
-            onPress={handleManualVerify}
-            className="w-full"
+            icon={Download}
+            isDisabled={!file}
+            onPress={download}
+            className="flex-1"
           >
-            Manual Verify Override
+            Download
+          </Button>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={Copy}
+            isDisabled={!file}
+            onPress={copyImage}
+            className="flex-1"
+          >
+            {copied ? 'Copied' : 'Copy image'}
+          </Button>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={MessageCircle}
+            isDisabled={!phone}
+            onPress={() => {
+              if (whatsappUrl) window.open(whatsappUrl, '_blank', 'noopener');
+            }}
+            className="flex-1"
+          >
+            Message
           </Button>
         </div>
-      )}
-      {order.latestReceipt ? <ReceiptViewer purchaseId={p.id} receipt={order.latestReceipt} height={420} /> : null}
-    </div>
-  );
-}
 
-function ReviewHeader({ order, onClose }: { order: Order; onClose: () => void }) {
-  return (
-    <div className="flex items-center gap-3 border-b border-line px-5 py-3.5">
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-display text-[17px] font-semibold">{order.customer.name ?? order.customer.email}</p>
-        <p className="truncate text-xs text-fg-3">
-          {order.customer.email} · Order {order.reference}
-        </p>
+        {/* Status / Notices if pending or rejected */}
+        {order.status === 'REJECTED' && p?.rejectionReason ? (
+          <div className="px-5 pb-3">
+            <Notice tone="danger" icon={CircleX} title="Reason sent to the customer">
+              “{p.rejectionReason}”
+            </Notice>
+          </div>
+        ) : null}
+
+        {order.status === 'PENDING_VERIFICATION' ? (
+          <div className="space-y-2 px-5 pb-3">
+            <Notice tone="warning" icon={Clock4} title="Awaiting transfer verification">
+              Nomba automatically verifies once confirmed. Staff can manually verify if needed.
+            </Notice>
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={CircleCheck}
+              isPending={verifying}
+              onPress={handleManualVerify}
+              className="w-full"
+            >
+              Manual Verify Override
+            </Button>
+          </div>
+        ) : null}
+
+        {copyError ? (
+          <div className="px-5 pb-3">
+            <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">
+              {copyError}
+            </p>
+          </div>
+        ) : null}
+
+        {/* Official Receipt Image Display (In place of activity) */}
+        <div className="px-5 pb-6">
+          <div className="flex justify-center overflow-hidden rounded-xl border border-line bg-surface-2 p-2 shadow-inner">
+            {preview ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={preview}
+                alt={`Receipt ${receiptNo ? receiptNumber(receiptNo) : ''} for ${custName}`}
+                className="h-auto w-full max-w-sm rounded-lg shadow-sm"
+              />
+            ) : (
+              <div className="flex flex-col items-center justify-center py-24 gap-2 text-fg-3">
+                {loadError ? (
+                  <p className="text-sm text-danger">Couldn&apos;t generate receipt image.</p>
+                ) : (
+                  <>
+                    <Loader2 className="size-5 animate-spin text-accent-fg" />
+                    <p className="text-xs">Generating official receipt…</p>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
       </div>
-      <IconButton icon={X} label="Close review" onPress={onClose} />
     </div>
   );
 }
@@ -189,22 +454,6 @@ export default function PaymentsPage() {
   useHotkeys('escape', () => setSelectedKey(null), [setSelectedKey]);
 
   const close = () => setSelectedKey(null);
-  const review = selected ? (
-    selected.status === 'PENDING_VERIFICATION' ? (
-      <PaymentReview
-        key={selected.key}
-        order={selected}
-        context="queue"
-        onDone={advance}
-        onCheckLater={() => {
-          mark(selected.key);
-          advance();
-        }}
-      />
-    ) : (
-      <OrderSummary key={selected.key} order={selected} />
-    )
-  ) : null;
   const split = wide && !!selected;
 
   return (
@@ -363,13 +612,12 @@ export default function PaymentsPage() {
       {/* The receipt review side panel. On smaller screens it's a sheet instead. */}
       {split && selected ? (
         <aside aria-label="Review payment" className="flex w-[480px] shrink-0 animate-panel-in flex-col border-l border-line bg-surface xl:w-[520px]">
-          <ReviewHeader order={selected} onClose={close} />
-          {review}
+          <PaymentDetailPanel order={selected} onClose={close} onVerified={query.refetch} />
         </aside>
       ) : null}
       {!wide && selected ? (
-        <ResponsiveDialog isOpen onOpenChange={(open) => !open && close()} title={selected.customer.name ?? 'Payment'} description={`Order ${selected.reference}`} width={640}>
-          {review}
+        <ResponsiveDialog isOpen onOpenChange={(open) => !open && close()} title={selected.customer.name ?? 'Payment'} description={`Order ${selected.reference}`} width={640} bare>
+          <PaymentDetailPanel order={selected} onClose={close} onVerified={query.refetch} />
         </ResponsiveDialog>
       ) : null}
     </div>

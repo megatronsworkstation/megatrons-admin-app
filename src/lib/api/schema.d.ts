@@ -1421,6 +1421,7 @@ export interface components {
             usageSessionId: string | null;
             /** @description Effective status of the pass started from this purchase */
             sessionStatus?: components["schemas"]["SessionStatus"] | null;
+            receiptNo?: number | null;
             /**
              * Format: date-time
              * @description ISO 8601 timestamp (UTC)
@@ -1520,6 +1521,7 @@ export interface components {
             usageSessionId: string | null;
             /** @description Effective status of the pass started from this purchase */
             sessionStatus?: components["schemas"]["SessionStatus"] | null;
+            receiptNo?: number | null;
             /**
              * Format: date-time
              * @description ISO 8601 timestamp (UTC)
@@ -1773,6 +1775,7 @@ export interface components {
             usageSessionId: string | null;
             /** @description Effective status of the pass started from this purchase */
             sessionStatus?: components["schemas"]["SessionStatus"] | null;
+            receiptNo?: number | null;
             /**
              * Format: date-time
              * @description ISO 8601 timestamp (UTC)
@@ -1891,6 +1894,7 @@ export interface components {
             usageSessionId: string | null;
             /** @description Effective status of the pass started from this purchase */
             sessionStatus?: components["schemas"]["SessionStatus"] | null;
+            receiptNo?: number | null;
             /**
              * Format: date-time
              * @description ISO 8601 timestamp (UTC)
@@ -2007,6 +2011,7 @@ export interface components {
             progress: components["schemas"]["SessionProgress"];
             customer: components["schemas"]["UserRef"];
             authorizedBy?: string;
+            paymentReference?: string;
         };
         ProposedAccess: {
             kind: components["schemas"]["SessionKind"];
@@ -2138,6 +2143,7 @@ export interface components {
             plan: components["schemas"]["PlanSnapshot"];
             sessionStatus: components["schemas"]["SessionStatus"];
             checkedInBy: components["schemas"]["UserRef"];
+            paymentReference?: string;
         };
         DeskSaleResult: {
             sale: components["schemas"]["DeskSale"];
