@@ -1,7 +1,9 @@
 'use client';
 
 import {
+  ArrowLeft,
   Ban,
+  Check,
   CircleCheck,
   CircleSlash,
   CircleX,
@@ -11,6 +13,7 @@ import {
   Info,
   Layers,
   LogIn,
+  LogOut,
   MessageCircle,
   Plus,
   QrCode,
@@ -21,7 +24,7 @@ import {
   Smartphone,
   Sparkles,
   TriangleAlert,
-  Users,
+  UserRound,
   X,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -39,7 +42,7 @@ import { PaymentReview } from '@/components/payments/payment-review';
 import { notifyDone, notifyError, useStaffActions } from '@/lib/actions';
 import { $api } from '@/lib/api/client';
 import { derivePanel, stateLabel, type PanelModel } from '@/lib/customer-state';
-import { dayTime, firstName, maskPhone, naira, span, time, wat } from '@/lib/format';
+import { dayTime, displayPhone, firstName, maskPhone, naira, span, time, wat } from '@/lib/format';
 import {
   useActiveSessions,
   useCheckInDetails,
@@ -52,6 +55,7 @@ import {
 } from '@/lib/queries';
 import { useAdminEvents } from '@/lib/realtime';
 import { useSellParam } from '@/lib/ui-state';
+import { useNow } from '@/lib/use-now';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 
@@ -63,18 +67,11 @@ function whatsapp(phone: string | null | undefined, text: string) {
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 
-function Footer({ children }: { children: React.ReactNode }) {
-  return <div className={cn(actionsClass, 'border-t border-line px-5 py-3 pb-[max(12px,env(safe-area-inset-bottom))]')}>{children}</div>;
-}
-
-function MessageButton({ customer, text }: { customer: Customer; text: string }) {
-  const href = whatsapp(customer.phone, text);
-  if (!href) return null;
-  return (
-    <Button icon={MessageCircle} onPress={() => window.open(href, '_blank', 'noopener')}>
-      Message
-    </Button>
-  );
+function formatHoursMinutes(ms: number) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return `${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m`;
 }
 
 function DayProgress({ session, title }: { session: Session; title: string }) {
@@ -179,107 +176,11 @@ function ReactivateButton({ customer }: { customer: Customer }) {
   );
 }
 
-function ReadyToStart({ customer, purchases }: { customer: Customer; purchases: Purchase[] }) {
-  const first = purchases[0];
-  const { data: details, isPending } = useCheckInDetails(first.id);
-  const { checkIn } = useStaffActions();
-  const [agree, setAgree] = useState(false);
-  const name = firstName(customer.name);
-  const access = details?.proposedAccess;
-  const blockers = details?.eligibility.blockers ?? [];
-  const shortenedBy = access?.shortened ? (access.requestedMinutes ?? 0) - (access.grantedMinutes ?? 0) : 0;
-  const blocked = blockers.find((b) => b.code !== 'INVALID_STATE');
-
-  return (
-    <>
-      <div className="space-y-4 p-5">
-        {purchases.length > 1 ? (
-          <div className="divide-y divide-line rounded-xl border border-line">
-            {purchases.map((p, i) => (
-              <div key={p.id} className="flex items-center gap-3 px-3 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold">{p.plan.title}</p>
-                  <p className="text-xs text-fg-3">Paid {dayTime(p.reviewedAt ?? p.createdAt)}</p>
-                </div>
-                {i === 0 ? <Chip tone="info" icon={LogIn}>Starts first</Chip> : <Chip icon={Clock4}>Queued</Chip>}
-              </div>
-            ))}
-          </div>
-        ) : null}
-        {isPending ? (
-          <Skeleton className="h-40 w-full" />
-        ) : (
-          <DetailRows>
-            <DetailRow label="Pass">{first.plan.title}</DetailRow>
-            {access ? (
-              <>
-                <DetailRow label="Starts">Now, {time(access.startsAt)}</DetailRow>
-                <DetailRow label={access.kind === 'HOURLY' ? 'Ends' : 'Days'}>
-                  {access.kind === 'HOURLY' ? time(access.expiresAt) : `Day 1 of ${access.daysTotal ?? first.plan.durationValue} · counts days they come in`}
-                </DetailRow>
-              </>
-            ) : null}
-            <DetailRow label="Paid">{dayTime(first.reviewedAt ?? first.createdAt)}</DetailRow>
-          </DetailRows>
-        )}
-        {access?.shortened ? (
-          <>
-            <Notice tone="warning" icon={TriangleAlert} title={`Only ${span((access.grantedMinutes ?? 0) * 60_000)} before closing at ${time(access.closesAt)}`}>
-              Their {first.plan.title} would be cut by {span(shortenedBy * 60_000)}. Unstarted passes don&apos;t expire, so they can come back another day.
-            </Notice>
-            <ConfirmCheckbox isSelected={agree} onChange={setAgree}>
-              Customer agrees to the shorter time
-            </ConfirmCheckbox>
-          </>
-        ) : null}
-        {blocked ? (
-          <Notice tone="neutral" icon={Info} title={blocked.message}>
-            {blocked.code === 'OUTSIDE_OPENING_HOURS' ? 'Check-in is off until we open.' : null}
-          </Notice>
-        ) : (
-          <p className="text-xs text-fg-3">Unstarted passes don&apos;t expire. They can start any open day.</p>
-        )}
-      </div>
-      <Footer>
-        <div className="flex-1" />
-        <Button
-          variant="primary"
-          icon={LogIn}
-          isDisabled={!!blocked || (access?.shortened && !agree)}
-          isPending={checkIn.isPending}
-          onPress={async () => {
-            try {
-              await checkIn.mutateAsync({ body: { purchaseId: first.id, acknowledgedShortenedMinutes: access?.shortened ? (access.grantedMinutes ?? undefined) : undefined } });
-              notifyDone(`${name} is checked in`, access?.expiresAt ? `${first.plan.title} ends ${time(access.expiresAt)}` : first.plan.title);
-            } catch (e) {
-              notifyError(`Couldn't check ${name} in`, e as never);
-            }
-          }}
-        >
-          {access?.shortened ? `Start · ends ${time(access.expiresAt)}` : `Check in ${customer.name ?? name}`}
-        </Button>
-      </Footer>
-    </>
-  );
-}
-
-/** The customer's current state and what staff can do next. `children` (their activity) scrolls with it; the buttons stay below. */
+/** The customer's current state and what staff can do next. `children` (their activity) scrolls with it. */
 function StateBody({ model, customer, children }: { model: PanelModel; customer: Customer; children?: React.ReactNode }) {
   const { state } = model;
-  const name = firstName(customer.name);
   const [, setSell] = useSellParam();
-  const { recordVisit } = useStaffActions();
-  const [ending, setEnding] = useState<Session | null>(null);
   const todayCheckIns = $api.useQuery('get', '/v1/admin/check-ins/today', { params: { query: { userId: customer.id, limit: 5 } } }).data?.items ?? [];
-
-  const record = async (session: Session) => {
-    try {
-      const res = await recordVisit.mutateAsync({ params: { path: { id: session.id } } });
-      notifyDone(`${name} is checked in`, res.created ? res.session.progress.displayText : 'Already in today. No extra day used.');
-    } catch (e) {
-      notifyError(`Couldn't record ${name}'s visit`, e as never);
-    }
-  };
 
   const sellAction = (label = 'Sell a pass') => (
     <Button variant="primary" icon={Plus} onPress={() => setSell(true)}>
@@ -288,13 +189,29 @@ function StateBody({ model, customer, children }: { model: PanelModel; customer:
   );
 
   let body: React.ReactNode = null;
-  let footer: React.ReactNode = null;
 
   switch (state.kind) {
     case 'receipt-waiting':
       return <PaymentReview key={state.order.key} order={state.order} context="desk" />;
     case 'ready':
-      return <ReadyToStart customer={customer} purchases={state.purchases} />;
+      return (
+        <div className="space-y-4">
+          {state.purchases.length > 1 ? (
+            <div className="divide-y divide-line rounded-xl border border-line m-5 mb-0">
+              {state.purchases.map((p, i) => (
+                <div key={p.id} className="flex items-center gap-3 px-3 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold">{p.plan.title}</p>
+                    <p className="text-xs text-fg-3">Paid {dayTime(p.reviewedAt ?? p.createdAt)}</p>
+                  </div>
+                  {i === 0 ? <Chip tone="info" icon={LogIn}>Starts first</Chip> : <Chip icon={Clock4}>Queued</Chip>}
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {children}
+        </div>
+      );
     case 'suspended':
       body = (
         <>
@@ -303,33 +220,12 @@ function StateBody({ model, customer, children }: { model: PanelModel; customer:
             {customer.suspensionReason ? `“${customer.suspensionReason}”` : null}
           </Notice>
           <p className="text-xs text-fg-3">Nobody can check in or sell to this account until it&apos;s reactivated.</p>
+          {customer.status === 'SUSPENDED' ? <div className="pt-2"><ReactivateButton customer={customer} /></div> : null}
         </>
       );
-      footer = customer.status === 'SUSPENDED' ? <ReactivateButton customer={customer} /> : null;
       break;
     case 'hourly-running': {
-      const left = (state.session.progress.remainingSeconds ?? 0) * 1000;
-      body = (
-        <>
-          <div>
-            <p className="font-display text-[34px] font-semibold leading-tight tracking-tight">{span(left)} left</p>
-            <p className="mt-1 text-[13px] text-fg-2">
-              {state.session.plan.title} · started {time(state.session.startedAt)} · ends {time(state.session.currentAccessEndsAt ?? state.session.expiresAt)}
-            </p>
-          </div>
-          <Progress value={(state.session.plan.durationValue * 3600_000 - left) / 1000} max={state.session.plan.durationValue * 3600} />
-          <p className="text-xs text-fg-3">Today shows an alert 15 minutes before it ends.</p>
-        </>
-      );
-      footer = (
-        <>
-          <Button variant="danger" icon={CircleSlash} onPress={() => setEnding(state.session)}>
-            End session…
-          </Button>
-          <div className="flex-1" />
-          <MessageButton customer={customer} text={`Hi ${name}, a quick note from Megatron's Workstation.`} />
-        </>
-      );
+      body = null;
       break;
     }
     case 'in-today':
@@ -341,7 +237,6 @@ function StateBody({ model, customer, children }: { model: PanelModel; customer:
           <DayProgress session={state.session} title={state.session.progress.displayText} />
         </>
       );
-      footer = <MessageButton customer={customer} text={`Hi ${name}, a quick note from Megatron's Workstation.`} />;
       break;
     case 'visit-due': {
       const { daysUsed = 0, daysTotal = 0 } = state.session.progress;
@@ -352,29 +247,7 @@ function StateBody({ model, customer, children }: { model: PanelModel; customer:
             <Notice tone="info" icon={Flag} title="This is their last day">
               The pass ends at closing tonight. Offer the next pass before they leave.
             </Notice>
-          ) : (
-            <DetailRows>
-              <DetailRow label="Pass">{state.session.plan.title}</DetailRow>
-              <DetailRow label="Started">{dayTime(state.session.startedAt)}</DetailRow>
-            </DetailRows>
-          )}
-          <p className="text-xs text-fg-3">Only days they come in are counted.</p>
-        </>
-      );
-      footer = (
-        <>
-          <Button variant="danger" icon={CircleSlash} onPress={() => setEnding(state.session)}>
-            End pass…
-          </Button>
-          <div className="flex-1" />
-          {state.lastDay ? (
-            <Button icon={Plus} onPress={() => setSell(true)}>
-              Sell next pass
-            </Button>
           ) : null}
-          <Button variant="primary" icon={LogIn} isPending={recordVisit.isPending} onPress={() => record(state.session)}>
-            Record today&apos;s visit
-          </Button>
         </>
       );
       break;
@@ -395,48 +268,23 @@ function StateBody({ model, customer, children }: { model: PanelModel; customer:
           <Notice tone="info" icon={Smartphone} title="Paid already?">
             Ask them to upload the receipt in the app. It appears here as soon as they send it.
           </Notice>
-        </>
-      );
-      footer = (
-        <>
-          <div className="flex-1" />
-          <Button icon={CreditCard} onPress={() => setSell(true)}>
-            Sell for cash instead
-          </Button>
+          <div className="pt-2">
+            <Button icon={CreditCard} onPress={() => setSell(true)}>
+              Sell for cash instead
+            </Button>
+          </div>
         </>
       );
       break;
     }
     case 'hourly-ended':
-      body = (
-        <Notice tone="neutral" icon={Clock4} title={`${state.session.plan.title} ended at ${time(state.session.terminatedAt ?? state.session.expiresAt)}`}>
-          They&apos;re welcome to stay with a new pass.
-        </Notice>
-      );
-      footer = (
-        <>
-          <MessageButton customer={customer} text={`Hi ${name}, your ${state.session.plan.title} at Megatron's Workstation has ended. Want more time?`} />
-          <div className="flex-1" />
-          {sellAction(`Sell another ${state.session.plan.title}`)}
-        </>
-      );
+      body = null;
       break;
     case 'pass-finished':
-      body = (
-        <Notice tone="neutral" icon={Flag} title={`${state.session.plan.title} finished`}>
-          All {state.session.progress.daysTotal ?? ''} days used.
-        </Notice>
-      );
-      footer = sellAction('Sell next pass');
+      body = null;
       break;
     case 'ended-by-staff':
-      body = (
-        <Notice tone="neutral" icon={CircleSlash} title={`${state.session.plan.title} ended early`}>
-          {state.session.terminatedAt ? `${dayTime(state.session.terminatedAt)}. ` : ''}
-          {state.session.terminationReason ? `“${state.session.terminationReason}”` : null}
-        </Notice>
-      );
-      footer = sellAction();
+      body = null;
       break;
     case 'rejected':
       body = (
@@ -450,64 +298,40 @@ function StateBody({ model, customer, children }: { model: PanelModel; customer:
           </p>
         </>
       );
-      footer = sellAction();
       break;
     case 'no-pass':
-      body = (
-        <>
-          <Notice tone="neutral" icon={Sparkles} title={state.isNew ? 'No passes yet' : 'No active pass'}>
-            Sell one now and take payment here, or let them buy on their own phone.
-          </Notice>
-          {CUSTOMER_APP_URL ? (
-            <div className="flex items-center gap-3.5 rounded-xl border border-line p-3.5">
-              <div className="rounded-lg bg-white p-1.5">
-                <QRCodeSVG value={`${CUSTOMER_APP_URL}/plans`} size={64} bgColor="#FFFFFF" fgColor="#001E12" />
-              </div>
-              <div>
-                <p className="flex items-center gap-1.5 text-sm font-semibold">
-                  <QrCode className="size-4 text-fg-3" aria-hidden /> Buy on your phone
-                </p>
-                <p className="text-xs text-fg-3">They scan this to open the plans and pay by transfer.</p>
-              </div>
-            </div>
-          ) : null}
-        </>
-      );
-      footer = sellAction();
+      body = null;
+      break;
       break;
   }
 
   return (
-    <>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="space-y-4 p-5">
-        {body}
-        {model.queued.length ? (
-          <div className="space-y-2">
-            <SectionLabel>Waiting to start</SectionLabel>
-            <div className="divide-y divide-line rounded-xl border border-line">
-              {model.queued.map((p) => (
-                <div key={p.id} className="flex items-center gap-3 px-3 py-2.5">
-                  <Layers className="size-4 text-fg-3" aria-hidden />
-                  <p className="flex-1 text-sm">{p.plan.title}</p>
-                  <Chip icon={Clock4}>Queued</Chip>
-                </div>
-              ))}
-            </div>
-            <p className="text-xs text-fg-3">Passes start one at a time, after the current one ends.</p>
+    <div className="space-y-4">
+      {body ? <div className="space-y-4 px-5 pt-3 pb-2">{body}</div> : null}
+      {model.queued.length ? (
+        <div className="space-y-2 px-5">
+          <SectionLabel>Waiting to start</SectionLabel>
+          <div className="divide-y divide-line rounded-xl border border-line">
+            {model.queued.map((p) => (
+              <div key={p.id} className="flex items-center gap-3 px-3 py-2.5">
+                <Layers className="size-4 text-fg-3" aria-hidden />
+                <p className="flex-1 text-sm">{p.plan.title}</p>
+                <Chip icon={Clock4}>Queued</Chip>
+              </div>
+            ))}
           </div>
-        ) : null}
-        {model.pendingOrders.length ? (
+          <p className="text-xs text-fg-3">Passes start one at a time, after the current one ends.</p>
+        </div>
+      ) : null}
+      {model.pendingOrders.length ? (
+        <div className="px-5">
           <Notice tone="accent" icon={Receipt} title={`Payment to review · ${naira(model.pendingOrders[0].totalKobo)}`}>
             {model.pendingOrders[0].purchases.map((p) => p.plan.title).join(', ')}. Review it in Payments.
           </Notice>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
       {children}
-      </div>
-      {footer ? <Footer>{footer}</Footer> : null}
-      {ending ? <EndSessionDialog session={ending} customer={customer} isOpen onOpenChange={(o) => !o && setEnding(null)} /> : null}
-    </>
+    </div>
   );
 }
 
@@ -518,7 +342,17 @@ interface Event {
   tone?: string;
 }
 
-function Activity({ purchases, sessions }: { purchases: Purchase[]; sessions: Session[] }) {
+function Activity({
+  purchases,
+  sessions,
+  isExpired,
+  expiredAt,
+}: {
+  purchases: Purchase[];
+  sessions: Session[];
+  isExpired?: boolean;
+  expiredAt?: string | null;
+}) {
   const events = useMemo(() => {
     const list: Event[] = [];
     for (const p of purchases) {
@@ -535,11 +369,11 @@ function Activity({ purchases, sessions }: { purchases: Purchase[]; sessions: Se
     return list.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 6);
   }, [purchases, sessions]);
 
-  if (!events.length) return null;
+  if (!events.length && !isExpired) return null;
   return (
     <div className="space-y-2 px-5 pb-6">
       <SectionLabel>Activity</SectionLabel>
-      <ol>
+      <ol className="space-y-1">
         {events.map((e, i) => (
           <li key={i} className="flex items-center gap-3 py-1.5">
             <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-2">
@@ -549,6 +383,15 @@ function Activity({ purchases, sessions }: { purchases: Purchase[]; sessions: Se
             <span className="shrink-0 text-xs text-fg-3">{dayTime(e.at)}</span>
           </li>
         ))}
+        {isExpired ? (
+          <li className="flex items-center gap-3 rounded-xl border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-danger font-medium mt-2 shadow-sm">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-danger/20 text-danger">
+              <Clock4 className="size-3.5" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1 text-sm font-semibold">Session has expired</span>
+            {expiredAt ? <span className="shrink-0 text-xs text-danger/80">{dayTime(expiredAt)}</span> : null}
+          </li>
+        ) : null}
       </ol>
     </div>
   );
@@ -561,7 +404,12 @@ export function CustomerPanel({ customerId, onClose }: { customerId: string; onC
   const purchases = useCustomerPurchases(customerId);
   const active = useActiveSessions(customerId);
   const recent = useCustomerSessions(customerId);
+  const { checkIn, recordVisit } = useStaffActions();
+  const [, setSell] = useSellParam();
   const [notice, setNotice] = useState<string | null>(null);
+  const [ending, setEnding] = useState<Session | null>(null);
+  const [agreeShortened, setAgreeShortened] = useState(false);
+  const now = useNow(5000);
 
   // Another staff member acted on this customer: say so instead of surprising them.
   useAdminEvents((e) => {
@@ -576,6 +424,59 @@ export function CustomerPanel({ customerId, onClose }: { customerId: string; onC
     if (!customer.data || !purchases.data || !active.data || !recent.data) return null;
     return derivePanel({ customer: customer.data, purchases: purchases.data.items, active: active.data.items, recent: recent.data.items });
   }, [customer.data, purchases.data, active.data, recent.data]);
+
+  const activeSession = active.data?.items?.[0] ?? (model?.state && 'session' in model.state ? (model.state as { session: Session }).session : null);
+  const firstPending = purchases.data?.items?.find((p) => p.status === 'VERIFIED');
+  const checkInDetailsQuery = useCheckInDetails(firstPending?.id ?? '');
+  const accessProposed = checkInDetailsQuery.data?.proposedAccess;
+  const blockedCheckIn = checkInDetailsQuery.data?.eligibility.blockers.find((b) => b.code !== 'INVALID_STATE');
+
+  let planTitle = 'No active pass';
+  let startTimeStr = '—';
+  let endTimeStr = '—';
+  let timeRemainingText = '—';
+  let showLeftLabel = false;
+  let progressPct = 0;
+
+  if (activeSession) {
+    planTitle = activeSession.plan.title;
+    startTimeStr = time(activeSession.startedAt);
+    const deadline = activeSession.currentAccessEndsAt ?? activeSession.expiresAt ?? activeSession.todayClosingAt;
+    endTimeStr = deadline ? time(deadline) : 'Closing';
+
+    if (activeSession.progress.kind === 'HOURLY') {
+      const endsAtMs = deadline ? new Date(deadline).getTime() : new Date(activeSession.startedAt).getTime() + activeSession.plan.durationValue * 3600_000;
+      const leftMs = endsAtMs - now;
+      if (leftMs <= 0) {
+        timeRemainingText = 'TIME UP';
+        showLeftLabel = false;
+      } else {
+        timeRemainingText = formatHoursMinutes(leftMs);
+        showLeftLabel = true;
+      }
+      const totalMs = (activeSession.plan.durationValue || 1) * 3600_000;
+      const usedMs = Math.max(0, totalMs - leftMs);
+      progressPct = Math.min(100, Math.max(0, Math.round((usedMs / totalMs) * 100)));
+    } else {
+      const daysRemaining = activeSession.progress.daysRemaining ?? 0;
+      const daysTotal = activeSession.progress.daysTotal ?? activeSession.plan.durationValue ?? 1;
+      const daysUsed = activeSession.progress.daysUsed ?? 0;
+      timeRemainingText = `${daysRemaining}/${daysTotal} days`;
+      showLeftLabel = true;
+      progressPct = Math.min(100, Math.max(0, Math.round((daysUsed / (daysTotal || 1)) * 100)));
+    }
+  } else if (firstPending) {
+    planTitle = firstPending.plan.title;
+    startTimeStr = 'Paid';
+    endTimeStr = 'Pending start';
+    if (firstPending.plan.durationUnit === 'HOURS') {
+      timeRemainingText = formatHoursMinutes(firstPending.plan.durationValue * 3600_000);
+    } else {
+      timeRemainingText = `${firstPending.plan.durationValue}/${firstPending.plan.durationValue} days`;
+    }
+    showLeftLabel = true;
+    progressPct = 0;
+  }
 
   if (customer.isError) {
     return (
@@ -592,43 +493,235 @@ export function CustomerPanel({ customerId, onClose }: { customerId: string; onC
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="space-y-3 border-b border-line py-4 pl-5 pr-3">
-        <div className="flex items-center gap-3">
-          <Avatar name={c?.name ?? c?.email} size="lg" highlight />
-          <div className="min-w-0 flex-1">
-            {c ? (
-              <>
-                <h2 className="truncate font-display text-[19px] font-semibold">{c.name ?? c.email}</h2>
-                <p className="truncate text-[13px] text-fg-2">
-                  {maskPhone(c.phone)} · {c.email}
-                </p>
-              </>
-            ) : (
-              <>
-                <Skeleton className="h-5 w-40" />
-                <Skeleton className="mt-2 h-3 w-52" />
-              </>
-            )}
+      {/* Header */}
+      <header className="relative bg-surface">
+        <div className="flex items-start justify-between gap-3 p-5 pb-3">
+          {/* Left & Center: Stacks on same row and height */}
+          <div className="flex items-stretch gap-3.5 min-w-0 flex-1">
+            {/* Stack 1: Back Arrow button above Avatar */}
+            <div className="flex flex-col items-center justify-between shrink-0">
+              <IconButton
+                icon={ArrowLeft}
+                label="Close sidebar"
+                size="sm"
+                onPress={onClose}
+                className="-ml-1 size-7 text-fg-3 hover:text-fg"
+              />
+              <Avatar name={c?.name ?? c?.email} size="lg" highlight />
+            </div>
+
+            {/* Stack 2: Name, Phone Number, then Email */}
+            <div className="flex flex-col justify-center min-w-0 flex-1 py-0.5">
+              {c ? (
+                <>
+                  <h2 className="truncate font-display text-[17px] font-semibold text-fg leading-tight">
+                    {c.name ?? c.email}
+                  </h2>
+                  <p className="truncate text-xs text-fg-2 mt-1">
+                    {c.phone ? displayPhone(c.phone) : 'No phone'}
+                  </p>
+                  <p className="truncate text-xs text-fg-3 mt-0.5">
+                    {c.email}
+                  </p>
+                </>
+              ) : (
+                <div className="space-y-1.5">
+                  <Skeleton className="h-5 w-36" />
+                  <Skeleton className="h-3.5 w-28" />
+                  <Skeleton className="h-3 w-44" />
+                </div>
+              )}
+            </div>
           </div>
-          <IconButton icon={Users} label="Open full profile" onPress={() => router.push(`/customers?customer=${customerId}`)} />
-          <IconButton icon={X} label="Close" onPress={onClose} />
+
+          {/* Right Column: Big Timer (~25% of horizontal space) */}
+          <div className="w-[28%] min-w-[100px] flex flex-col items-end justify-center self-stretch text-right shrink-0">
+            <span
+              className={cn(
+                'font-mono font-bold tracking-tight tabular-nums leading-none',
+                timeRemainingText === 'TIME UP'
+                  ? 'text-2xl text-danger animate-pulse'
+                  : timeRemainingText.length > 7
+                    ? 'text-lg sm:text-xl text-fg'
+                    : 'text-2xl sm:text-[26px] text-fg',
+              )}
+            >
+              {timeRemainingText}
+            </span>
+            {showLeftLabel ? (
+              <span className="text-[11px] font-semibold text-fg-3 uppercase tracking-wider mt-1">
+                left
+              </span>
+            ) : null}
+          </div>
         </div>
-        {c ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {chip ? <Chip tone={chip.tone}>{chip.label}</Chip> : <Skeleton className="h-5 w-24 rounded-full" />}
-            <span className="text-xs text-fg-3">Customer since {format(wat(c.createdAt), 'MMMM yyyy')}</span>
-          </div>
-        ) : null}
+
+        {/* Divider as Progress Bar */}
+        <div className="relative h-1 w-full bg-surface-2 overflow-hidden">
+          <div
+            className="h-full bg-accent transition-all duration-500 ease-out"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+
+        {/* Details under progress bar: start time, plan name, end time */}
+        <div className="flex items-center justify-between px-5 py-2 text-xs border-b border-line bg-surface-2/30">
+          <span className="font-mono text-[11px] text-fg-2 shrink-0">{startTimeStr}</span>
+          <span className="font-medium text-xs text-fg truncate px-2 text-center flex-1">{planTitle}</span>
+          <span className="font-mono text-[11px] text-fg-2 shrink-0">{endTimeStr}</span>
+        </div>
       </header>
+
       {notice ? (
-        <div className="px-5 pt-4">
+        <div className="px-5 pt-3">
           <Notice tone="info" icon={RefreshCw} title={notice} action={<IconButton icon={X} label="Dismiss" size="sm" onPress={() => setNotice(null)} />} />
         </div>
       ) : null}
-      <div className="flex min-h-0 flex-1 flex-col">
+
+      {/* Body: Action Buttons, Notices, Activity highlights */}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {/* Action Buttons at the Top */}
+        {c ? (
+          <div className="flex items-center gap-2 p-5 pb-3">
+            {activeSession ? (
+              <Button
+                variant="danger-soft"
+                size="sm"
+                icon={LogOut}
+                onPress={() => setEnding(activeSession)}
+                className="flex-1"
+              >
+                Check Out
+              </Button>
+            ) : firstPending ? (
+              <Button
+                variant="primary"
+                size="sm"
+                icon={Check}
+                isPending={checkIn.isPending}
+                isDisabled={!!blockedCheckIn || (accessProposed?.shortened && !agreeShortened)}
+                onPress={async () => {
+                  try {
+                    await checkIn.mutateAsync({
+                      body: {
+                        purchaseId: firstPending.id,
+                        acknowledgedShortenedMinutes: accessProposed?.shortened ? (accessProposed.grantedMinutes ?? undefined) : undefined,
+                      },
+                    });
+                    notifyDone(
+                      `${firstName(c.name)} is checked in`,
+                      accessProposed?.expiresAt ? `${firstPending.plan.title} ends ${time(accessProposed.expiresAt)}` : firstPending.plan.title,
+                    );
+                  } catch (e) {
+                    notifyError(`Couldn't check ${firstName(c.name)} in`, e as never);
+                  }
+                }}
+                className="flex-1"
+              >
+                {accessProposed?.shortened ? `Start · ${time(accessProposed.expiresAt)}` : 'Check In'}
+              </Button>
+            ) : model?.state.kind === 'visit-due' ? (
+              <Button
+                variant="primary"
+                size="sm"
+                icon={Check}
+                isPending={recordVisit.isPending}
+                onPress={async () => {
+                  const s = model.state.kind === 'visit-due' ? model.state.session : null;
+                  if (!s) return;
+                  try {
+                    const res = await recordVisit.mutateAsync({ params: { path: { id: s.id } } });
+                    notifyDone(`${firstName(c.name)} is checked in`, res.created ? res.session.progress.displayText : 'Already in today.');
+                  } catch (e) {
+                    notifyError(`Couldn't record visit`, e as never);
+                  }
+                }}
+                className="flex-1"
+              >
+                Check In
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                size="sm"
+                icon={Plus}
+                onPress={() => setSell(true)}
+                className="flex-1"
+              >
+                + Sell pass
+              </Button>
+            )}
+
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={UserRound}
+              onPress={() => router.push(`/customers?customer=${customerId}`)}
+              className="flex-1"
+            >
+              Customer Profile
+            </Button>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={MessageCircle}
+              isDisabled={!c.phone}
+              onPress={() => {
+                const href = whatsapp(c.phone, `Hi ${firstName(c.name)}, a quick note from Megatron's Workstation.`);
+                if (href) window.open(href, '_blank', 'noopener');
+              }}
+              className="flex-1"
+            >
+              Message
+            </Button>
+          </div>
+        ) : null}
+
+        {/* Shortened time notice & agreement (if pass is ready to start) */}
+        {accessProposed?.shortened && firstPending && !activeSession ? (
+          <div className="px-5 pb-3">
+            <Notice tone="warning" icon={TriangleAlert} title={`Only ${span((accessProposed.grantedMinutes ?? 0) * 60_000)} before closing at ${time(accessProposed.closesAt)}`}>
+              Their {firstPending.plan.title} would be cut by {span(((accessProposed.requestedMinutes ?? 0) - (accessProposed.grantedMinutes ?? 0)) * 60_000)}.
+            </Notice>
+            <div className="mt-2">
+              <ConfirmCheckbox isSelected={agreeShortened} onChange={setAgreeShortened}>
+                Customer agrees to the shorter time
+              </ConfirmCheckbox>
+            </div>
+          </div>
+        ) : null}
+
+        {/* Blocker notice (if check-in is blocked) */}
+        {blockedCheckIn && firstPending && !activeSession ? (
+          <div className="px-5 pb-3">
+            <Notice tone="neutral" icon={Info} title={blockedCheckIn.message}>
+              {blockedCheckIn.code === 'OUTSIDE_OPENING_HOURS' ? 'Check-in is off until we open.' : null}
+            </Notice>
+          </div>
+        ) : null}
+
+        {/* State body and activity highlights */}
         {model && c ? (
           <StateBody model={model} customer={c}>
-            <Activity purchases={purchases.data?.items ?? []} sessions={[...(active.data?.items ?? []), ...(recent.data?.items ?? [])]} />
+            {(() => {
+              const isExpired = !activeSession && (
+                (recent.data?.items?.length ?? 0) > 0 ||
+                model.state.kind === 'hourly-ended' ||
+                model.state.kind === 'pass-finished' ||
+                model.state.kind === 'ended-by-staff'
+              );
+              const latestSession = recent.data?.items?.[0];
+              const expiredAt = latestSession?.terminatedAt ?? latestSession?.expiresAt ?? latestSession?.startedAt ?? null;
+              return (
+                <Activity
+                  purchases={purchases.data?.items ?? []}
+                  sessions={[...(active.data?.items ?? []), ...(recent.data?.items ?? [])]}
+                  isExpired={isExpired}
+                  expiredAt={expiredAt}
+                />
+              );
+            })()}
           </StateBody>
         ) : (
           <div className="space-y-3 p-5">
@@ -637,6 +730,15 @@ export function CustomerPanel({ customerId, onClose }: { customerId: string; onC
           </div>
         )}
       </div>
+
+      {ending && c ? (
+        <EndSessionDialog
+          session={ending}
+          customer={c}
+          isOpen={true}
+          onOpenChange={(o) => !o && setEnding(null)}
+        />
+      ) : null}
     </div>
   );
 }

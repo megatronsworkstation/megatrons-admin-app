@@ -1,7 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { Calendar, Check, Save, SlidersHorizontal, TriangleAlert, Undo2 } from 'lucide-react';
+import { Calendar, Check, Lock, Save, ShieldCheck, SlidersHorizontal, TriangleAlert, Undo2 } from 'lucide-react';
 import { parseAsStringLiteral, useQueryState } from 'nuqs';
 import { useEffect, useMemo, useState } from 'react';
 import { Tab, TabList, TabPanel, Tabs } from 'react-aria-components';
@@ -21,6 +21,7 @@ import {
   type SectionId,
 } from '@/components/settings/draft';
 import { Appearance, BankAccount, DayCounting, LatePolicy, Overrides, SupportContacts, TodayCard, WeeklyHours } from '@/components/settings/sections';
+import { StaffManagement, isSuperAdminEmail } from '@/components/settings/staff-management';
 import { actionsClass } from '@/components/ui/actions';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
@@ -28,11 +29,12 @@ import { Notice, Skeleton } from '@/components/ui/misc';
 import { ResponsiveDialog } from '@/components/ui/overlay';
 import { notifyDone, notifyError } from '@/lib/actions';
 import { $api } from '@/lib/api/client';
+import { useMe } from '@/lib/auth';
 import { useConfig } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { StorageCleanup } from '@/components/settings/storage-cleanup';
 
-const TABS = ['schedule', 'policies'] as const;
+const TABS = ['schedule', 'policies', 'staff'] as const;
 type TabId = (typeof TABS)[number];
 
 const tabClass = cn(
@@ -77,10 +79,13 @@ function summary(id: SectionId, draft: Draft): string {
 }
 
 export default function SettingsPage() {
+  const me = useMe();
+  const isSuperAdmin = isSuperAdminEmail(me.data?.email);
   const client = useQueryClient();
   const configQuery = useConfig();
   const config = configQuery.data;
   const [tab, setTab] = useQueryState('tab', parseAsStringLiteral(TABS).withDefault('schedule'));
+  const activeTab = tab === 'staff' && !isSuperAdmin ? 'schedule' : tab;
   const [draft, setDraft] = useState<Draft | null>(null);
   const [again, setAgain] = useState('');
   const [confirming, setConfirming] = useState(false);
@@ -176,7 +181,7 @@ export default function SettingsPage() {
     );
   }
 
-  const unsavedIn = (t: TabId) => changed.some((c) => SECTION_TAB[c] === t);
+  const unsavedIn = (t: TabId) => (t === 'staff' ? false : changed.some((c) => SECTION_TAB[c] === t));
   const dot = <span className="size-1.5 rounded-full bg-accent" aria-label="Unsaved changes" />;
 
   return (
@@ -184,7 +189,7 @@ export default function SettingsPage() {
       <header className="flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1">
           <h1 className="font-display text-[30px] font-semibold tracking-tight md:text-[26px]">Settings</h1>
-          <p className="mt-0.5 text-[13px] text-fg-2">Opening hours, check-in policies, the receiving bank account and support details.</p>
+          <p className="mt-0.5 text-[13px] text-fg-2">Opening hours, check-in policies, the receiving bank account, support details and staff access.</p>
         </div>
         <div className="flex items-center gap-2">
           {dirty ? (
@@ -211,7 +216,13 @@ export default function SettingsPage() {
         </Notice>
       ) : null}
 
-      <Tabs selectedKey={tab} onSelectionChange={(k) => setTab(k === 'policies' ? 'policies' : null)}>
+      <Tabs
+        selectedKey={activeTab}
+        onSelectionChange={(k) => {
+          if (k === 'staff' && !isSuperAdmin) return;
+          setTab(k === 'schedule' ? null : (k as TabId));
+        }}
+      >
         <TabList aria-label="Settings" className="flex gap-6 border-b border-line">
           <Tab id="schedule" className={tabClass}>
             <Calendar className="size-4" aria-hidden />
@@ -223,6 +234,23 @@ export default function SettingsPage() {
             <SlidersHorizontal className="size-4" aria-hidden />
             Policies & support
             {unsavedIn('policies') ? dot : null}
+          </Tab>
+          <Tab
+            id="staff"
+            isDisabled={!isSuperAdmin}
+            className={cn(
+              tabClass,
+              !isSuperAdmin && 'opacity-40 cursor-not-allowed hover:text-fg-2 data-hovered:text-fg-2 select-none'
+            )}
+          >
+            <ShieldCheck className="size-4" aria-hidden />
+            Staff
+            {!isSuperAdmin ? (
+              <span className="flex items-center gap-1 rounded bg-surface-3 px-1.5 py-0.5 text-[10px] font-semibold text-fg-3">
+                <Lock className="size-2.5" aria-hidden />
+                Superadmin only
+              </span>
+            ) : null}
           </Tab>
         </TabList>
 
@@ -244,6 +272,12 @@ export default function SettingsPage() {
           <StorageCleanup />
           <Appearance />
         </TabPanel>
+
+        {isSuperAdmin ? (
+          <TabPanel id="staff" className="space-y-8 pt-6 outline-none">
+            <StaffManagement />
+          </TabPanel>
+        ) : null}
       </Tabs>
 
       {/* Phone: the header scrolls away, so unsaved changes keep a save bar above the tab bar. */}

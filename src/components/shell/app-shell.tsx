@@ -14,6 +14,8 @@ import { cn } from '@/lib/utils';
 import { InstallHint } from './install-hint';
 import { Sidebar, TabBar } from './navigation';
 import { StatusBanners } from './status-banners';
+import { toast } from 'sonner';
+import { useAdminEvents, type AdminEvent } from '@/lib/realtime';
 
 /**
  * Tablet and desktop: the original sidebar (collapsible) + content + the customer panel as a column when wide.
@@ -23,6 +25,15 @@ import { StatusBanners } from './status-banners';
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [customerId, setCustomerId] = useCustomerParam();
+  useAdminEvents((event: AdminEvent) => {
+    if (event.type === 'CUSTOMER_PING') {
+      const name = (event.payload?.userName as string) || 'A member';
+      toast('🔔 Customer Assistance Needed', {
+        description: `${name} is calling for attention at the front desk.`,
+        duration: 10000,
+      });
+    }
+  });
   const setPalette = usePalette((s) => s.setOpen);
   const wide = useMediaQuery('(min-width: 1100px)', true);
   useHotkeys('mod+k', (e) => {
