@@ -534,10 +534,10 @@ export function createHandlers(scenario: Scenario) {
       `${V}/admin/types/:id`,
       api(async ({ params, request }) => {
         const type = db.types.find((t) => t.id === params.id) ?? fail('NOT_FOUND', 'Type not found.');
-        const { perks } = await body<{ perks: string }>(request);
+        const { perks, icon } = await body<{ perks: string; icon?: typeof type.icon }>(request);
         type.perks = perks;
         type.updatedAt = iso(Date.now());
-        for (const p of db.plans.filter((pl) => pl.type === type.name)) p.perks = perks;
+        for (const p of db.plans.filter((pl) => pl.type === type.name)) { p.perks = perks; if (icon) p.icon = icon; } if (icon) type.icon = icon;
         return json(type);
       }),
     ),

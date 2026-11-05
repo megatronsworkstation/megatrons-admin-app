@@ -2,7 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, Plus, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Button as AriaButton, Radio, RadioGroup } from 'react-aria-components';
 import { actionsClass } from '@/components/ui/actions';
 import { Button } from '@/components/ui/button';
@@ -32,11 +32,6 @@ export function PerksDialog({ tier, isOpen, onOpenChange }: { tier: PlanTypeReco
     onSettled: () => client.invalidateQueries({ predicate: (q) => isCatalogueQuery(q.queryKey) }),
   });
 
-  useEffect(() => {
-    setPerks(splitPerks(tier.perks));
-    setIcon(defaultIconForTier(tier));
-  }, [tier]);
-
   const add = () => {
     const items = splitPerks(next).filter((p) => !perks.some((x) => x.toLowerCase() === p.toLowerCase()));
     if (items.length) setPerks((list) => [...list, ...items]);
@@ -63,7 +58,7 @@ export function PerksDialog({ tier, isOpen, onOpenChange }: { tier: PlanTypeReco
               try {
                 await save.mutateAsync({
                   params: { path: { id: tier.id } },
-                  body: { perks: perks.join(', '), icon } as any,
+                  body: { perks: perks.join(', '), icon },
                 });
                 notifyDone(`${tierLabel(tier.name)} saved`);
                 onOpenChange(false);

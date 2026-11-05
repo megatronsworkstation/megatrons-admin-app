@@ -1,12 +1,10 @@
 'use client';
 
-import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import {
   ArrowLeft,
   Ban,
-  CircleCheck,
-  Copy,
   LogIn,
   MessageCircle,
   Pencil,
@@ -17,40 +15,28 @@ import {
   UserX,
   X,
 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { parseAsStringLiteral, useQueryState } from 'nuqs';
 import { useEffect, useMemo, useState } from 'react';
 import { Tab, TabList, TabPanel, Tabs } from 'react-aria-components';
-import { toast } from 'sonner';
 import { EditCustomerDialog, ReasonDialog } from '@/components/customers/dialogs';
 import { Avatar } from '@/components/ui/avatar';
 import { Button, IconButton } from '@/components/ui/button';
 import { Chip, type Tone } from '@/components/ui/chip';
-import { DetailRow, DetailRows, EmptyState, Notice, SectionLabel, Skeleton, SkeletonRows } from '@/components/ui/misc';
+import { EmptyState, Notice, Skeleton, SkeletonRows } from '@/components/ui/misc';
 import { notifyDone, notifyError } from '@/lib/actions';
 import { $api, type Schemas } from '@/lib/api/client';
 import { describeError } from '@/lib/api/errors';
-import { day, dayTime, displayPhone, firstName, naira, wat } from '@/lib/format';
+import { dayTime, displayPhone, firstName, naira, wat } from '@/lib/format';
 import { useActiveSessions, useCustomer, useCustomerPurchases, useCustomerSessions } from '@/lib/queries';
 import { useAdminEvents } from '@/lib/realtime';
-import { useCustomerParam, useSellParam } from '@/lib/ui-state';
+import { useSellParam } from '@/lib/ui-state';
 import { cn } from '@/lib/utils';
 
-type Customer = Schemas['AdminUser'] & {
-  sessionsCount?: number;
-  totalSpendKobo?: number;
-  lastVisitAt?: string | null;
-};
+type Customer = Schemas['AdminUser'];
 type Session = Schemas['AdminSession'];
 type Purchase = Schemas['AdminPurchase'];
-type CheckIn = Schemas['CheckIn'];
 
 const TABS = ['sessions', 'payments'] as const;
-
-function visitsIn(s: Session) {
-  if (s.progress.kind === 'HOURLY' || s.progress.kind === 'SINGLE_DAY') return 1;
-  return s.progress.daysUsed ?? 0;
-}
 
 const SESSION_TONE: Record<Session['effectiveStatus'], Tone> = { ACTIVE: 'success', EXPIRED: 'neutral', TERMINATED: 'danger' };
 const SESSION_LABEL: Record<Session['effectiveStatus'], string> = { ACTIVE: 'Active', EXPIRED: 'Finished', TERMINATED: 'Ended early' };
@@ -62,29 +48,6 @@ const PURCHASE_CHIP: Record<Purchase['status'], { label: string; tone: Tone }> =
   REJECTED: { label: 'Rejected', tone: 'danger' },
   CANCELLED: { label: 'Cancelled', tone: 'neutral' },
 };
-
-function CopyButton({ value, label }: { value: string; label: string }) {
-  return (
-    <IconButton
-      icon={Copy}
-      label={`Copy ${label.toLowerCase()}`}
-      size="sm"
-      onPress={async () => {
-        await navigator.clipboard.writeText(value);
-        toast(`${label} copied`, { duration: 1500 });
-      }}
-    />
-  );
-}
-
-function Stat({ label, value, loading }: { label: string; value: string; loading?: boolean }) {
-  return (
-    <div className="min-w-0 flex-1 rounded-xl bg-surface-2 p-3">
-      <p className="text-xs text-fg-3">{label}</p>
-      {loading ? <Skeleton className="mt-1.5 h-5 w-16" /> : <p className="mt-0.5 truncate font-display text-lg font-semibold">{value}</p>}
-    </div>
-  );
-}
 
 function ManagerActions({ customer }: { customer: Customer }) {
   const client = useQueryClient();
@@ -215,8 +178,6 @@ const tabClass = cn(
 );
 
 export function CustomerProfilePanel({ customerId, onClose }: { customerId: string; onClose: () => void }) {
-  const router = useRouter();
-  const [, setDeskCustomer] = useCustomerParam();
   const [, setSell] = useSellParam();
   const [tab, setTab] = useQueryState('tab', parseAsStringLiteral(TABS).withDefault('sessions'));
   const [editing, setEditing] = useState(false);
@@ -251,27 +212,30 @@ export function CustomerProfilePanel({ customerId, onClose }: { customerId: stri
     return [...map.values()].sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime());
   }, [active.data, sessions.data]);
 
-  const verifiedSpend = (purchases.data?.items ?? []).filter((p) => p.status === 'VERIFIED').reduce((sum, p) => sum + p.expectedAmountKobo, 0);
+  const c = customer.data as Customer | undefined;
+  const pageVerifiedSpend = (purchases.data?.items ?? []).filter((p) => p.status === 'VERIFIED').reduce((sum, p) => sum + p.expectedAmountKobo, 0);
+  const verifiedSpend = c?.totalSpendKobo ?? pageVerifiedSpend;
   const moreSessions = !!sessions.data?.nextCursor;
   const morePurchases = !!purchases.data?.nextCursor;
-  const current = allSessions.find((s) => s.effectiveStatus === 'ACTIVE');
 
-  const c = customer.data as Customer | undefined;
   const name = c ? (c.name ?? c.email) : '';
   const whatsapp = c?.phone ? `https://wa.me/${c.phone.replace(/\D/g, '').replace(/^0/, '234')}` : null;
 
-  const firstSession = allSessions.length > 0 ? allSessions[allSessions.length - 1] : null;
+  const firstSession = !moreSessions && allSessions.length > 0 ? allSessions[allSessions.length - 1] : null;
   const lastSession = allSessions.length > 0 ? allSessions[0] : null;
+  const totalSessionsCount = c?.sessionsCount ?? allSessions.length;
 
   const firstSessionDateStr = firstSession
     ? format(wat(firstSession.startedAt), 'dd MMMM yy')
     : c
       ? format(wat(c.createdAt), 'dd MMMM yy')
       : '—';
-  const visitCountStr = `${allSessions.length} ${allSessions.length === 1 ? 'session' : 'sessions'}`;
-  const lastSessionDateStr = lastSession
-    ? format(wat(lastSession.startedAt), 'dd MMMM yy')
-    : '—';
+  const visitCountStr = `${totalSessionsCount} ${totalSessionsCount === 1 ? 'session' : 'sessions'}`;
+  const lastSessionDateStr = c?.lastVisitAt
+    ? format(wat(c.lastVisitAt), 'dd MMMM yy')
+    : lastSession
+      ? format(wat(lastSession.startedAt), 'dd MMMM yy')
+      : '—';
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col outline-none">

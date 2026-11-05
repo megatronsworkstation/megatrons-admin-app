@@ -59,7 +59,7 @@ function DayRule({ value, unit }: { value: number; unit: Plan['durationUnit'] })
 }
 
 /** Create, edit or duplicate a plan. Edits apply to new sales only; passes already bought keep what they paid for. */
-export function PlanDialog({ mode, types, plans: _plans, onClose }: { mode: PlanDialogMode; types: PlanTypeRecord[]; plans: Plan[]; onClose: () => void }) {
+export function PlanDialog({ mode, types, onClose }: { mode: PlanDialogMode; types: PlanTypeRecord[]; plans?: Plan[]; onClose: () => void }) {
   const client = useQueryClient();
   const [draft, setDraft] = useState<Draft>(() => initialDraft(mode));
   const refresh = () => client.invalidateQueries({ predicate: (q) => isCatalogueQuery(q.queryKey) });

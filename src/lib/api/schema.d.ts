@@ -198,6 +198,23 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
+    "/v1/me/ping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Call staff attention on the front desk console */
+        post: operations["pingStaff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/events": {
         parameters: {
             query?: never;
@@ -349,6 +366,23 @@ export interface paths {
         };
         /** Download link for one of my receipts */
         get: operations["getMyReceiptUrl"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/purchases/{id}/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Receipt data for generating receipt image */
+        get: operations["getMyReceiptData"];
         put?: never;
         post?: never;
         delete?: never;
@@ -798,6 +832,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/purchases/{id}/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Receipt data for generating receipt image
+         * @description **Admin only.**
+         */
+        get: operations["getAdminReceiptData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/check-in/{purchaseId}": {
         parameters: {
             query?: never;
@@ -1139,7 +1193,7 @@ export interface paths {
          * Live admin updates (Server-Sent Events)
          * @description Open with `new EventSource(url, { withCredentials: true })`. Each message has `id`, `event` (one of the types below) and JSON `data` with `type`, `at` and record ids.
          *
-         *     Event types: `PURCHASE_SUBMITTED`, `RECEIPT_REPLACED`, `PURCHASE_VERIFIED`, `PURCHASE_REJECTED`, `VOUCHER_REVOKED`, `SESSION_STARTED`, `CHECK_IN_RECORDED`, `SESSION_TERMINATED`, `SESSION_EXPIRED`, `USER_STATUS_CHANGED`, `USER_ROLE_CHANGED`, `DESK_SALE_RECORDED`, `CONFIG_UPDATED`.
+         *     Event types: `PURCHASE_SUBMITTED`, `RECEIPT_REPLACED`, `PURCHASE_VERIFIED`, `PURCHASE_REJECTED`, `VOUCHER_REVOKED`, `SESSION_STARTED`, `CHECK_IN_RECORDED`, `SESSION_TERMINATED`, `SESSION_EXPIRED`, `USER_STATUS_CHANGED`, `USER_ROLE_CHANGED`, `DESK_SALE_RECORDED`, `CONFIG_UPDATED`, `CUSTOMER_PING`.
          *
          *     The server closes the stream every ~4.5 minutes (Vercel function limit). The browser reconnects automatically and resumes from `Last-Event-ID`, so no events are lost. `auth-revoked` means sign in again.
          *
@@ -1539,6 +1593,40 @@ export interface components {
              * @example 2026-10-02T09:15:00.000Z
              */
             expiresAt: string;
+        };
+        ReceiptData: {
+            receiptNo: number;
+            /** @description Formatted receipt number e.g. MW-000123 */
+            receiptNumber: string;
+            bookedFor: string | null;
+            customerName: string;
+            customerEmail: string | null;
+            customerPhone?: string | null;
+            /** @description Amount in Naira */
+            amount: number;
+            amountKobo: number;
+            discountAmount: number | null;
+            voucherPercentOff: number | null;
+            summary: string | null;
+            items: components["schemas"]["ReceiptLineItem"][];
+            seatPackage: string | null;
+            senderName: string;
+            senderBank: string | null;
+            /** @enum {string} */
+            method: "transfer" | "cash" | "pos";
+            sessionId: string | null;
+            reference: string | null;
+            /**
+             * Format: date-time
+             * @description ISO 8601 timestamp (UTC)
+             * @example 2026-10-02T09:15:00.000Z
+             */
+            paidAt: string;
+        };
+        ReceiptLineItem: {
+            tag: string;
+            title: string;
+            detail: string | null;
         };
         ActiveSessionResponse: {
             /**
@@ -2086,6 +2174,7 @@ export interface components {
             progress: components["schemas"]["SessionProgress"];
             customer: components["schemas"]["UserRef"];
             authorizedBy?: string;
+            paymentReference?: string;
             checkIns: components["schemas"]["CheckIn"][];
             purchase: {
                 /**
@@ -2709,6 +2798,29 @@ export interface operations {
             };
         };
     };
+    pingStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ping acknowledged */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     streamCustomerEvents: {
         parameters: {
             query?: never;
@@ -2890,6 +3002,8 @@ export interface operations {
                         /** @default 1 */
                         quantity?: number;
                     }[];
+                    /** @description Reference the customer used on the transfer. Generated when omitted. */
+                    paymentReference?: string;
                 };
             };
         };
@@ -3213,6 +3327,74 @@ export interface operations {
             };
             /** @description Error codes: NOT_FOUND */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getMyReceiptData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque identifier */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Receipt data */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptData"];
+                };
+            };
+            /** @description Error codes: UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: ACCOUNT_INACTIVE */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: INVALID_STATE */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4817,6 +4999,74 @@ export interface operations {
                 };
             };
             /** @description Error codes: INVALID_STATE, RECEIPT_CHANGED, PAYMENT_ALREADY_USED, IDEMPOTENCY_KEY_REUSED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAdminReceiptData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque identifier */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Receipt data */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptData"];
+                };
+            };
+            /** @description Error codes: UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: ACCOUNT_INACTIVE, FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error codes: INVALID_STATE */
             409: {
                 headers: {
                     [name: string]: unknown;

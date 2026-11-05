@@ -33,11 +33,6 @@ type Row =
 const TIME_UP_SHOWN_MS = 60 * 60_000;
 const name = (c: Customer) => c.name ?? c.email;
 
-function whatsapp(phone: string | null | undefined, text: string) {
-  if (!phone) return;
-  window.open(`https://wa.me/${phone.replace(/\D/g, '').replace(/^0/, '234')}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
-}
-
 /** HH:MM format (e.g. 01:45). */
 function clock(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -155,7 +150,7 @@ export default function DeskPage() {
     const ref = getReference(r).toLowerCase();
     return (
       name(r.customer).toLowerCase().includes(term) ||
-      (r.customer.phone ?? '').replace(/\D/g, '').includes(term.replace(/\D/g, '') || '\u0000') ||
+      (r.customer.phone ?? '').replace(/\D/g, '').includes(term.replace(/\D/g, '').replace(/^0/, '') || '\u0000') ||
       r.plan.title.toLowerCase().includes(term) ||
       ref.includes(term)
     );

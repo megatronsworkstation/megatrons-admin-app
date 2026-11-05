@@ -24,10 +24,11 @@ export interface AdminEvent {
 }
 
 const PURCHASE_PATHS = ['/v1/admin/purchases', '/v1/admin/check-in', '/v1/admin/sessions/pending', '/v1/admin/users'];
-const SESSION_PATHS = ['/v1/admin/sessions', '/v1/admin/check-ins', '/v1/admin/check-in', '/v1/admin/users'];
+const SESSION_PATHS = ['/v1/admin/sessions', '/v1/admin/purchases', '/v1/admin/check-ins', '/v1/admin/check-in', '/v1/admin/users'];
 
 /** Refresh only the data an event can change. Query keys are ['get', path, init]. */
 export function invalidateFor(client: QueryClient, type: AdminEventType) {
+  if (type === 'CUSTOMER_PING') return;
   const prefixes = type.startsWith('PURCHASE') || type === 'RECEIPT_REPLACED' ? PURCHASE_PATHS : SESSION_PATHS;
   return client.invalidateQueries({
     predicate: ({ queryKey }) => typeof queryKey[1] === 'string' && prefixes.some((p) => (queryKey[1] as string).startsWith(p)),
