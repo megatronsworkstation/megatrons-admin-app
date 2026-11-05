@@ -16,19 +16,16 @@ import {
   LogOut,
   MessageCircle,
   Plus,
-  QrCode,
   Receipt,
   RefreshCw,
   RotateCcw,
   ShoppingBag,
   Smartphone,
-  Sparkles,
   TriangleAlert,
   UserRound,
   X,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { QRCodeSVG } from 'qrcode.react';
 import { useMemo, useState } from 'react';
 import { actionsClass } from '@/components/ui/actions';
 import { Avatar } from '@/components/ui/avatar';
@@ -41,8 +38,8 @@ import { ResponsiveDialog } from '@/components/ui/overlay';
 import { PaymentReview } from '@/components/payments/payment-review';
 import { notifyDone, notifyError, useStaffActions } from '@/lib/actions';
 import { $api } from '@/lib/api/client';
-import { derivePanel, stateLabel, type PanelModel } from '@/lib/customer-state';
-import { dayTime, displayPhone, firstName, maskPhone, naira, span, time, wat } from '@/lib/format';
+import { derivePanel, type PanelModel } from '@/lib/customer-state';
+import { dayTime, displayPhone, firstName, naira, span, time } from '@/lib/format';
 import {
   useActiveSessions,
   useCheckInDetails,
@@ -57,9 +54,6 @@ import { useAdminEvents } from '@/lib/realtime';
 import { useSellParam } from '@/lib/ui-state';
 import { useNow } from '@/lib/use-now';
 import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
-
-const CUSTOMER_APP_URL = process.env.NEXT_PUBLIC_CUSTOMER_APP_URL;
 
 function whatsapp(phone: string | null | undefined, text: string) {
   if (!phone) return null;
@@ -182,12 +176,6 @@ function StateBody({ model, customer, children }: { model: PanelModel; customer:
   const [, setSell] = useSellParam();
   const todayCheckIns = $api.useQuery('get', '/v1/admin/check-ins/today', { params: { query: { userId: customer.id, limit: 5 } } }).data?.items ?? [];
 
-  const sellAction = (label = 'Sell a pass') => (
-    <Button variant="primary" icon={Plus} onPress={() => setSell(true)}>
-      {label}
-    </Button>
-  );
-
   let body: React.ReactNode = null;
 
   switch (state.kind) {
@@ -302,7 +290,6 @@ function StateBody({ model, customer, children }: { model: PanelModel; customer:
     case 'no-pass':
       body = null;
       break;
-      break;
   }
 
   return (
@@ -347,11 +334,13 @@ function Activity({
   sessions,
   isExpired,
   expiredAt,
+  expiredLabel = 'Session has expired',
 }: {
   purchases: Purchase[];
   sessions: Session[];
   isExpired?: boolean;
   expiredAt?: string | null;
+  expiredLabel?: string;
 }) {
   const events = useMemo(() => {
     const list: Event[] = [];
@@ -388,7 +377,7 @@ function Activity({
             <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-danger/20 text-danger">
               <Clock4 className="size-3.5" aria-hidden />
             </span>
-            <span className="min-w-0 flex-1 text-sm font-semibold">Session has expired</span>
+            <span className="min-w-0 flex-1 text-sm font-semibold">{expiredLabel}</span>
             {expiredAt ? <span className="shrink-0 text-xs text-danger/80">{dayTime(expiredAt)}</span> : null}
           </li>
         ) : null}
@@ -426,7 +415,7 @@ export function CustomerPanel({ customerId, onClose }: { customerId: string; onC
   }, [customer.data, purchases.data, active.data, recent.data]);
 
   const activeSession = active.data?.items?.[0] ?? (model?.state && 'session' in model.state ? (model.state as { session: Session }).session : null);
-  const firstPending = purchases.data?.items?.find((p) => p.status === 'VERIFIED');
+  const firstPending = purchases.data?.items?.find((p) => p.status === 'VERIFIED' && !p.usageSessionId);
   const checkInDetailsQuery = useCheckInDetails(firstPending?.id ?? '');
   const accessProposed = checkInDetailsQuery.data?.proposedAccess;
   const blockedCheckIn = checkInDetailsQuery.data?.eligibility.blockers.find((b) => b.code !== 'INVALID_STATE');
@@ -489,7 +478,6 @@ export function CustomerPanel({ customerId, onClose }: { customerId: string; onC
   }
 
   const c = customer.data;
-  const chip = model ? stateLabel(model.state) : null;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -705,20 +693,21 @@ export function CustomerPanel({ customerId, onClose }: { customerId: string; onC
         {model && c ? (
           <StateBody model={model} customer={c}>
             {(() => {
-              const isExpired = !activeSession && (
-                (recent.data?.items?.length ?? 0) > 0 ||
-                model.state.kind === 'hourly-ended' ||
-                model.state.kind === 'pass-finished' ||
-                model.state.kind === 'ended-by-staff'
-              );
+              const isExpired =
+                !activeSession &&
+                (model.state.kind === 'hourly-ended' ||
+                  model.state.kind === 'pass-finished' ||
+                  model.state.kind === 'ended-by-staff');
               const latestSession = recent.data?.items?.[0];
               const expiredAt = latestSession?.terminatedAt ?? latestSession?.expiresAt ?? latestSession?.startedAt ?? null;
+              const expiredLabel = model.state.kind === 'ended-by-staff' ? 'Session ended by staff' : 'Session has expired';
               return (
                 <Activity
                   purchases={purchases.data?.items ?? []}
                   sessions={[...(active.data?.items ?? []), ...(recent.data?.items ?? [])]}
                   isExpired={isExpired}
                   expiredAt={expiredAt}
+                  expiredLabel={expiredLabel}
                 />
               );
             })()}

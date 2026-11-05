@@ -319,6 +319,26 @@ export function ReceiptImage({ d }: { d: ReceiptData }) {
         <div style={{ display: 'flex', flexDirection: 'column', marginTop: -14 }}>
           {d.method === 'cash' ? (
             <Row label="Method" value="Cash" strong />
+          ) : d.method === 'pos' ? (
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <Row label="Method" value="POS" strong />
+              {d.sessionId && (
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'baseline',
+                    marginTop: 14,
+                  }}
+                >
+                  <div style={{ fontSize: 26, color: C.muted }}>Session ID</div>
+                  <div style={{ fontFamily: DISPLAY, fontWeight: 500, fontSize: 22, letterSpacing: 0.5 }}>
+                    {d.sessionId}
+                  </div>
+                </div>
+              )}
+              {d.reference && <Row label="Reference" value={d.reference} />}
+            </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column' }}>
               <Row label="Paid by" value={d.senderName} strong />
