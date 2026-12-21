@@ -1,7 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { Calendar, Check, Lock, Save, ShieldCheck, SlidersHorizontal, TriangleAlert, Undo2 } from 'lucide-react';
+import { Calendar, Check, Lock, MessageSquareText, Save, ShieldCheck, SlidersHorizontal, TriangleAlert, Undo2 } from 'lucide-react';
 import { parseAsStringLiteral, useQueryState } from 'nuqs';
 import { useEffect, useMemo, useState } from 'react';
 import { Tab, TabList, TabPanel, Tabs } from 'react-aria-components';
@@ -22,6 +22,7 @@ import {
 } from '@/components/settings/draft';
 import { Appearance, BankAccount, DayCounting, LatePolicy, Overrides, SupportContacts, TodayCard, WeeklyHours } from '@/components/settings/sections';
 import { StaffManagement, isSuperAdminEmail } from '@/components/settings/staff-management';
+import { AnonymousMessages } from '@/components/settings/anonymous-messages';
 import { actionsClass } from '@/components/ui/actions';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
@@ -34,7 +35,7 @@ import { useConfig } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { StorageCleanup } from '@/components/settings/storage-cleanup';
 
-const TABS = ['schedule', 'policies', 'staff'] as const;
+const TABS = ['schedule', 'policies', 'anonymous', 'staff'] as const;
 type TabId = (typeof TABS)[number];
 
 const tabClass = cn(
@@ -235,6 +236,10 @@ export default function SettingsPage() {
             Policies & support
             {unsavedIn('policies') ? dot : null}
           </Tab>
+          <Tab id="anonymous" className={tabClass}>
+            <MessageSquareText className="size-4" aria-hidden />
+            Anonymous
+          </Tab>
           <Tab
             id="staff"
             isDisabled={!isSuperAdmin}
@@ -271,6 +276,10 @@ export default function SettingsPage() {
           <div className="border-t border-line" />
           <StorageCleanup />
           <Appearance />
+        </TabPanel>
+
+        <TabPanel id="anonymous" className="space-y-8 pt-6 outline-none">
+          <AnonymousMessages />
         </TabPanel>
 
         {isSuperAdmin ? (
