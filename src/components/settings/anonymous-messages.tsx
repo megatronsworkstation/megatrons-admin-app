@@ -1,10 +1,13 @@
 'use client';
 
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Link2, MessageSquareText, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { Check, Copy, Download, Link2, MessageSquareText, RefreshCw, TriangleAlert } from 'lucide-react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { EmptyState, Notice, SkeletonRows } from '@/components/ui/misc';
+import { notifyDone, notifyError } from '@/lib/actions';
+import { copyAnonymousCardImage, downloadAnonymousCardImage } from './anonymous-share-image';
 import { SectionTitle } from './sections';
 
 type AnonymousPart = {
@@ -58,6 +61,10 @@ function formatTimestamp(iso: string) {
 }
 
 export function AnonymousMessages() {
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [busyCopyId, setBusyCopyId] = useState<string | null>(null);
+  const [busyDownloadId, setBusyDownloadId] = useState<string | null>(null);
+
   const query = useInfiniteQuery({
     queryKey: ['admin-anonymous-messages'],
     queryFn: ({ pageParam }) => fetchAnonymousThreads(pageParam),
@@ -66,6 +73,34 @@ export function AnonymousMessages() {
   });
 
   const threads = query.data?.pages.flatMap((p) => p.items) ?? [];
+
+  async function handleCopy(thread: AnonymousThread) {
+    setBusyCopyId(thread.threadId);
+    try {
+      await copyAnonymousCardImage(thread);
+      setCopiedId(thread.threadId);
+      notifyDone('Image copied', 'Ready to paste and share.');
+      window.setTimeout(() => {
+        setCopiedId((current) => (current === thread.threadId ? null : current));
+      }, 2000);
+    } catch (err) {
+      notifyError("Couldn't copy image", err as never);
+    } finally {
+      setBusyCopyId(null);
+    }
+  }
+
+  async function handleDownload(thread: AnonymousThread) {
+    setBusyDownloadId(thread.threadId);
+    try {
+      await downloadAnonymousCardImage(thread);
+      notifyDone('Image downloaded', 'Saved as a PNG ready to share.');
+    } catch (err) {
+      notifyError("Couldn't download image", err as never);
+    } finally {
+      setBusyDownloadId(null);
+    }
+  }
 
   return (
     <section className="space-y-5">
@@ -82,12 +117,8 @@ export function AnonymousMessages() {
           </Button>
         }
       >
-        Questions, suggestions, and feedback submitted via /anonymous. No sender identity or IP is stored.
+        Questions, suggestions, and feedback submitted via /anonymous.
       </SectionTitle>
-
-      <Notice tone="info" icon={ShieldCheck} title="Privacy preserved">
-        Entries are completely anonymous. Long submissions can be chained up to 4 parts within 1 hour and are grouped below as one thread.
-      </Notice>
 
       {query.isPending ? (
         <SkeletonRows rows={3} />
@@ -142,6 +173,27 @@ export function AnonymousMessages() {
                     </p>
                   </div>
                 ))}
+              </div>
+
+              <div className="mt-4 flex items-center justify-end gap-2 border-t border-line pt-3">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={copiedId === thread.threadId ? Check : Copy}
+                  onPress={() => void handleCopy(thread)}
+                  isPending={busyCopyId === thread.threadId}
+                >
+                  {copiedId === thread.threadId ? 'Copied' : 'Copy'}
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  icon={Download}
+                  onPress={() => void handleDownload(thread)}
+                  isPending={busyDownloadId === thread.threadId}
+                >
+                  Download
+                </Button>
               </div>
             </article>
           ))}
