@@ -12,22 +12,23 @@ export type ShareCardThread = {
   }[];
 };
 
-// Design tokens: blend of Option A (forest green + grid), Option D (thread layout),
-// and Option B (squarish all-caps ANONYMOUS pill tag).
+// Design tokens: 3:4 portrait (1080x1440), full-bleed forest green + lime grid,
+// squarish all-caps ANONYMOUS pill, clean white typography / thread spine.
 const BG_FOREST = '#002B1A';
-const GRID_LINE = 'rgba(170, 255, 126, 0.065)';
+const GRID_LINE = 'rgba(170, 255, 126, 0.07)';
 const LIME = '#AAFF7E';
 const WHITE = '#FFFFFF';
-const MUTED = 'rgba(255, 255, 255, 0.58)';
-const DIVIDER = 'rgba(255, 255, 255, 0.14)';
+const MUTED = 'rgba(255, 255, 255, 0.62)';
+const DIVIDER = 'rgba(255, 255, 255, 0.16)';
 const SPINE = 'rgba(170, 255, 126, 0.34)';
 const BADGE_BG = '#123D2A';
 const BADGE_BORDER = 'rgba(170, 255, 126, 0.38)';
 
 const CARD_WIDTH = 1080;
+const CARD_HEIGHT = 1440; // Strict 3:4 vertical portrait
 const PADDING_X = 88;
-const PADDING_TOP = 84;
-const PADDING_BOTTOM = 76;
+const PADDING_TOP = 92;
+const PADDING_BOTTOM = 84;
 const CONTENT_WIDTH = CARD_WIDTH - PADDING_X * 2;
 const FONT_FAMILY = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
@@ -114,11 +115,11 @@ export async function renderAnonymousCardBlob(thread: ShareCardThread): Promise<
   const mctx = measureCanvas.getContext('2d');
   if (!mctx) throw new Error('Canvas is not supported in this browser.');
 
-  const bodyFontSize = isChained ? 36 : 52;
-  const bodyLineHeight = isChained ? 54 : 74;
-  const badgeSize = 52;
-  const badgeGap = 28;
-  const partGap = 44;
+  const bodyFontSize = isChained ? 40 : 58;
+  const bodyLineHeight = isChained ? 60 : 82;
+  const badgeSize = 58;
+  const badgeGap = 32;
+  const partGap = 62;
   const textXOffset = isChained ? badgeSize + badgeGap : 0;
   const textMaxWidth = CONTENT_WIDTH - textXOffset;
 
@@ -134,13 +135,13 @@ export async function renderAnonymousCardBlob(thread: ShareCardThread): Promise<
   }, 0);
 
   const headerHeight = 52;
-  const headerGap = isChained ? 68 : 76;
-  const footerGap = isChained ? 68 : 76;
-  const footerHeight = 76;
+  const headerGap = 72;
+  const footerGap = 72;
+  const footerHeight = 84;
 
-  // Enforce a pleasing minimum square-ish height for short single messages.
+  // Always preserve the 3:4 portrait aspect ratio (grow height only if text somehow overflows).
   const naturalHeight = PADDING_TOP + headerHeight + headerGap + bodyHeight + footerGap + footerHeight + PADDING_BOTTOM;
-  const cardHeight = Math.max(naturalHeight, 760);
+  const cardHeight = Math.max(CARD_HEIGHT, naturalHeight);
 
   const canvas = document.createElement('canvas');
   canvas.width = CARD_WIDTH;
