@@ -103,7 +103,7 @@ export function AnonymousMessages() {
   }
 
   return (
-    <section className="space-y-5">
+    <section className="space-y-5 pb-28 md:pb-0">
       <SectionTitle
         title="Anonymous messages"
         right={
