@@ -86,7 +86,7 @@ export function AnonymousMessages() {
       </SectionTitle>
 
       <Notice tone="info" icon={ShieldCheck} title="Privacy preserved">
-        Entries are completely anonymous. Long submissions can be chained up to 4 parts within 1 hour and are grouped below as one thread.
+        Entries are completely anonymous. Long submissions can be chained up to 5 parts within 1 hour and are grouped below as one thread.
       </Notice>
 
       {query.isPending ? (
